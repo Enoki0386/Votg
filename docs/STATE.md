@@ -47,6 +47,7 @@ Meilleurs moyens de nettoyage à acheter petit à petit (eau, puis produits...),
 Le rendu ne lui convient pas encore : lobby plus grand, bancs qui semblent voler (dossier détaché de l'assise), couleurs vives à garder mais à épurer (« trop bling-bling »). S'inspirer des jeux du moment, surtout Pet Simulator 99, et des jeux Brainrot.
 
 ## Prochaines idées, dans l'ordre
+Proposition détaillée (5 zones, progression de 10 h, interface, feuille de route de janvier), à faire valider : docs/CAHIER-DES-CHARGES.md. Chiffres : `scripts/sim-progression.py`.
 1. Retours du propriétaire et de ses collaborateurs sur la v5.
 2. Essai à deux joueurs et sur mobile.
 3. Meilleurs outils, niveaux, 2e zone, agrandissement de la boutique.
