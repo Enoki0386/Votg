@@ -35,9 +35,9 @@ Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses
 - PNJ acheteurs : la « mise en ligne » est un simple menu, la vitrine attire les PNJ.
 
 ## Périmètre
-**Dans le mois (v1)** : parcelle avec agrandissement et emplacements d'exposition fixes, 2 zones, environ 30 objets, outils, nettoyage, vente aux PNJ, boosts, niveaux, enchères de conteneurs du serveur, visite des parcelles, sauvegarde.
+**Dans le mois (v1)** : parcelle avec agrandissement et emplacements d'exposition fixes, 2 zones, environ 30 objets, outils, nettoyage, vente aux PNJ, boosts, niveaux, enchères de conteneurs du serveur, visite des parcelles, sauvegarde. Ajout demandé par le propriétaire le 2027-01-01 : vente et enchères entre joueurs d'un même serveur, sur les 4 piliers de la boutique.
 
-**Après la v1** : enchères inter-serveur, enchères entre joueurs, décoration libre, pets, nouvelles zones. Les deux premières demandent le plus de code et de protection contre la triche et la duplication.
+**Après la v1** : enchères inter-serveur, décoration libre, pets, nouvelles zones. La première demande le plus de code et de protection contre la triche et la duplication.
 
 ## Monétisation
 - Proposition v1 : game passes de confort (emplacements de vitrine, nettoyage plus rapide). Pas d'argent du jeu ni de chance vendus contre des Robux.

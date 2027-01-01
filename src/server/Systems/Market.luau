@@ -35,8 +35,16 @@ local active: { [Player]: boolean } = {}
 
 local Market = {}
 
+local lastLine = ""
+
+-- Une réplique au hasard, jamais deux fois la même de suite.
 local function pick(lines: { string }): string
-	return lines[rng:NextInteger(1, #lines)]
+	local index = rng:NextInteger(1, #lines)
+	if lines[index] == lastLine then
+		index = index % #lines + 1
+	end
+	lastLine = lines[index]
+	return lastLine
 end
 
 -- Heure à laquelle un client achètera, ou nil si le prix est trop haut.
