@@ -16,6 +16,10 @@ Ouvrir `VOTG.rbxl` dans Roblox Studio puis F5. Se générer soi-même : `scripts
 Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enable Studio Access to API Services. Les essais Studio utilisent des données séparées (`PlayerData_Studio`).
 À la publication : régler le serveur sur 8 joueurs maximum (8 parcelles).
 
+## Règles de livraison (propriétaire, 2027-01-01)
+- Toujours partir de la dernière version du code et corriger seulement ce qui ne va pas : ne rien refaire de zéro, utiliser le moins de tokens possible.
+- Après l'essai d'une nouvelle version, supprimer la précédente (`.rbxl`) de son dossier Votg : un seul fichier, le dernier. Ne supprimer que les fichiers livrés par Claude, et signaler avant tout fichier modifié à la main.
+
 ## Repères
 - Réglages : `src/shared/Config.luau`. Objets : `src/shared/Items.luau` (ne pas renommer les clés, elles sont sauvegardées).
 - Style : `src/shared/Style.luau` (couleurs), `src/shared/Toy.luau` (modèles 3D), `src/client/Ui.luau` (interface).
