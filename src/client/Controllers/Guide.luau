@@ -11,6 +11,7 @@ local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
+local Restore = require(script.Parent.Restore)
 
 local C = Style.Color
 
@@ -81,6 +82,12 @@ local function currentStep(): (string?, Vector3?)
 	return "Keep going: smash, wash, sell!", nil
 end
 
+local function benchPosition(): Vector3?
+	local plot = Inventory.myPlot()
+	local bench = plot and plot:FindFirstChild("Workbench")
+	return if bench and bench:IsA("BasePart") then bench.Position else nil
+end
+
 function Guide.start(gui: ScreenGui)
 	local banner = Ui.frame(gui, "Guide", UDim2.fromOffset(560, 52), Color3.fromRGB(74, 48, 118))
 	banner.AnchorPoint = Vector2.new(0.5, 0)
@@ -130,7 +137,9 @@ function Guide.start(gui: ScreenGui)
 		-- Coins arrive avec la sauvegarde : avant, l'étape serait fausse.
 		local loaded = Players.LocalPlayer:GetAttribute("Coins") ~= nil
 		local text: string?, position: Vector3? = nil, nil
-		if loaded and Inventory.setting("guide") then
+		if Restore.isCarrying() then
+			text, position = "Put the item on your workbench!", benchPosition()
+		elseif loaded and Inventory.setting("guide") then
 			text, position = currentStep()
 		end
 		banner.Visible = text ~= nil

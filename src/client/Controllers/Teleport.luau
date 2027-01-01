@@ -38,6 +38,11 @@ local function move(target: CFrame)
 	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	character:PivotTo(target)
+	-- La caméra se place derrière le personnage, face à ce qu'on vient voir.
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera.CFrame = CFrame.lookAt(target * Vector3.new(0, 7, 13), target * Vector3.new(0, 2, 0))
+	end
 end
 
 local function go(target: CFrame)

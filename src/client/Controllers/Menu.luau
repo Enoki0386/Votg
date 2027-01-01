@@ -56,7 +56,7 @@ local function startBook(gui: ScreenGui): Window.Window
 		icon.AnchorPoint = Vector2.new(0.5, 0)
 		icon.Position = UDim2.new(0.5, 0, 0, 4)
 		if not known then
-			icon.ImageColor3 = C.ink
+			icon.ImageColor3 = Color3.new(0, 0, 0)
 		end
 		local function line(text: string, y: number, size: number, textColor: Color3)
 			local label = Ui.text(plate.face, text, size, textColor, 2.5)

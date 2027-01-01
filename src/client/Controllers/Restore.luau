@@ -2,6 +2,7 @@
 -- Établi : l'objet est posé en 3D devant la caméra. On le tourne en glissant à côté, on le décrasse en
 -- frottant dessus, étape par étape. Seul le résultat part au serveur, qui vérifie l'ordre et le paiement.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -25,7 +26,7 @@ type Spot = { part: BasePart, size: Vector3, offset: CFrame, health: number }
 
 local C = Style.Color
 local SPOT_COUNT = 18
-local SPOT_HEALTH = 110 -- pixels à frotter par tache
+local SPOT_HEALTH = 160 -- pixels à frotter par tache
 local REPLY_TIMEOUT = 3
 local LIFT = 0.5 -- l'objet flotte un peu au-dessus du plateau
 local TURN_SPEED = 0.01
@@ -120,6 +121,7 @@ function Restore.start(gui: ScreenGui)
 	local tool: Model? = nil
 	local bubbles: ParticleEmitter? = nil
 	local spots: { Spot } = {}
+	local total = 1 -- saleté au début de l'étape
 	local center = CFrame.new()
 	local rotation = CFrame.new()
 	local waiting = false
@@ -229,6 +231,7 @@ function Restore.start(gui: ScreenGui)
 				part.Parent = Workspace
 			end
 		end
+		total = math.max(1, #spots) * SPOT_HEALTH
 		placeModel()
 	end
 
@@ -237,7 +240,7 @@ function Restore.start(gui: ScreenGui)
 		for _, spot in spots do
 			left += spot.health
 		end
-		fill.Size = UDim2.fromScale(math.clamp(1 - left / (SPOT_COUNT * SPOT_HEALTH), 0, 1), 1)
+		fill.Size = UDim2.fromScale(math.clamp(1 - left / total, 0, 1), 1)
 	end
 
 	local function buildTool(step: number)
@@ -439,6 +442,7 @@ function Restore.start(gui: ScreenGui)
 		end
 		setCharacterHidden(false)
 		setControls(true)
+		ProximityPromptService.Enabled = true
 		local camera = Workspace.CurrentCamera
 		if camera then
 			camera.CameraType = Enum.CameraType.Custom
@@ -462,6 +466,7 @@ function Restore.start(gui: ScreenGui)
 			return
 		end
 		setControls(false)
+		ProximityPromptService.Enabled = false
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera.FieldOfView = 50
 		local eye = bench.CFrame * Vector3.new(0, 4.6, -10)

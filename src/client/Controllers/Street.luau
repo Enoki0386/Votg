@@ -261,7 +261,11 @@ function Street.start()
 				first = false
 				for index = 1, Config.StreetPets do
 					local share = (index - 0.5) / Config.StreetPets
-					spawnPet(Config.StreetStart + (Config.StreetEnd - Config.StreetStart) * share)
+					local pet = spawnPet(Config.StreetStart + (Config.StreetEnd - Config.StreetStart) * share)
+					-- Une partie s'éloigne déjà : ils ne marchent pas en troupeau.
+					if index % 2 == 0 then
+						walkAway(pet)
+					end
 				end
 			elseif #pets < Config.StreetPets then
 				spawnPet()
