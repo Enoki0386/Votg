@@ -127,7 +127,7 @@ local function newPlayer(id, coins)
 	end
 	players[id] = player
 	plots[player] = {}
-	saves[player] = { coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {} }
+	saves[player] = { coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {} }
 	return player
 end
 
@@ -152,7 +152,7 @@ end
 local function list(seller, kind, price)
 	local data = saves[seller]
 	local uid = tostring(data.nextItemUid)
-	Inventory.add(data, "radio", 1)
+	Inventory.give(seller, data, { { id = "radio", level = 1 } })
 	local listing = { kind = kind, slot = 1, price = price }
 	if kind == "auction" then
 		Auctions.open(seller, uid, listing, "radio")

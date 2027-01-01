@@ -95,7 +95,7 @@ function OfferUI.start(gui: ScreenGui)
 			ItemCard.new(cardHolder, { id = offer.itemId, level = offer.level })
 		end
 		local listing = offer.listing
-		local worth = `Worth ~{Format.coins(Pricing.value(offer.itemId, offer.level))}`
+		local worth = `Value: {Format.coins(Pricing.value(offer.itemId, offer.level))}`
 		if listing.kind == "auction" then
 			local left = math.max(0, math.ceil((listing.endsAt or 0) - Workspace:GetServerTimeNow()))
 			local leading = listing.bidder == Players.LocalPlayer.DisplayName

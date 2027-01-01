@@ -60,6 +60,9 @@ Style.Levels = {
 	{ name = "Restored", color = Style.Color.goldDark },
 }
 
+-- Couleur des conteneurs, dans l'ordre de Config.ContainerTiers.
+Style.Containers = { rgb(190, 104, 70), rgb(84, 142, 206), rgb(255, 196, 40) }
+
 -- Une couleur par boutique, dans l'ordre des parcelles : { claire, foncée }.
 Style.Shops = {
 	{ Style.Color.red, Style.Color.redDark },

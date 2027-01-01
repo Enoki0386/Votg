@@ -13,7 +13,7 @@ export type ItemDef = {
 	name: string,
 	zone: string,
 	rarity: RarityId,
-	value: number, -- valeur moyenne de l'objet propre, en pièces
+	value: number, -- valeur de base, en pièces (objet tel que trouvé)
 }
 
 export type Zone = {
@@ -31,8 +31,9 @@ export type Refinement = {
 	id: string,
 	action: string, -- verbe du bouton
 	result: string, -- état obtenu
-	cost: number, -- part de la valeur propre de l'objet
-	value: number, -- multiplicateur de valeur une fois l'étape faite
+	bonus: number, -- part de la valeur de base ajoutée au prix
+	cost: number, -- part de la valeur de base à payer
+	unlock: number, -- prix pour débloquer l'étape, une fois pour toutes
 }
 
 -- "shelf" : étagère, acheté par les PNJ. "pedestal" : pilier, prix fixe pour les joueurs.
@@ -53,6 +54,7 @@ export type OwnedItem = {
 	id: string,
 	level: number, -- 0 = sale, puis une étape d'affinage par niveau
 	listing: Listing?,
+	equipped: boolean?,
 }
 
 export type Verdict = "steal" | "fair" | "pricey" | "absurd"
@@ -70,6 +72,21 @@ export type Visit = {
 
 export type Inventory = { [string]: OwnedItem }
 
+export type Settings = {
+	pets: boolean,
+	guide: boolean,
+	shadows: boolean,
+}
+
+export type ContainerTier = {
+	name: string,
+	weight: number,
+	startPrice: number,
+	minItems: number,
+	maxItems: number,
+	rarityWeights: { [RarityId]: number },
+}
+
 export type PlayerSave = {
 	version: number,
 	coins: number,
@@ -78,6 +95,9 @@ export type PlayerSave = {
 	itemsRefined: number,
 	nextItemUid: number,
 	inventory: Inventory,
+	discovered: { [string]: boolean }, -- objets déjà obtenus au moins une fois
+	unlockedSteps: number, -- étapes d'affinage débloquées
+	settings: Settings,
 }
 
 return nil

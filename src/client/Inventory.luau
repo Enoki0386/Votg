@@ -12,12 +12,17 @@ local Types = require(ReplicatedStorage.Shared.Types)
 export type Entry = { uid: string, item: Types.OwnedItem }
 
 local current: Types.Inventory = {}
+local discovered: { [string]: boolean } = {}
 local callbacks: { () -> () } = {}
 
 local Inventory = {}
 
 function Inventory.get(uid: string): Types.OwnedItem?
 	return current[uid]
+end
+
+function Inventory.isDiscovered(itemId: string): boolean
+	return discovered[itemId] == true
 end
 
 -- Objets retenus par le filtre : les plus rares d'abord, puis les plus récents.
@@ -53,6 +58,11 @@ function Inventory.stat(name: string): number
 	return if typeof(value) == "number" then value else 0
 end
 
+-- Réglage du joueur ; activé tant que la sauvegarde n'est pas arrivée.
+function Inventory.setting(name: string): boolean
+	return Players.LocalPlayer:GetAttribute(`Setting_{name}`) ~= false
+end
+
 function Inventory.plots(): Instance
 	return Workspace:WaitForChild("Map"):WaitForChild("Plots")
 end
@@ -68,12 +78,14 @@ function Inventory.myPlot(): Instance?
 end
 
 function Inventory.start()
-	Net.get("InventoryChanged").OnClientEvent:Connect(function(inventory: Types.Inventory)
-		current = inventory
-		for _, callback in callbacks do
-			callback()
-		end
-	end)
+	Net.get("InventoryChanged").OnClientEvent
+		:Connect(function(inventory: Types.Inventory, known: { [string]: boolean })
+			current = inventory
+			discovered = known
+			for _, callback in callbacks do
+				callback()
+			end
+		end)
 end
 
 return Inventory

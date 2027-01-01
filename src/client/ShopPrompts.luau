@@ -1,11 +1,9 @@
 --!strict
 -- Invites de la boutique, créées et affichées par le client : elles n'ouvrent que des fenêtres.
 -- Chaque demande envoyée ensuite est vérifiée par le serveur.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
 
-local Config = require(ReplicatedStorage.Shared.Config)
 local Inventory = require(script.Parent.Inventory)
 local Window = require(script.Parent.Window)
 
@@ -43,7 +41,7 @@ function ShopPrompts.addOwned(anchorName: string, action: string, onTriggered: (
 end
 
 -- Ferme la fenêtre quand le joueur s'éloigne de l'endroit où il l'a ouverte.
-function ShopPrompts.closeWhenFar(window: Window.Window, getAnchor: () -> BasePart?)
+function ShopPrompts.closeWhenFar(window: Window.Window, getAnchor: () -> BasePart?, reach: number?)
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(delta)
 		elapsed += delta
@@ -56,7 +54,7 @@ function ShopPrompts.closeWhenFar(window: Window.Window, getAnchor: () -> BasePa
 		if not window.isOpen() or not anchor then
 			return
 		end
-		local limit = math.min(REACH * 2, Config.ShopReach)
+		local limit = reach or REACH * 2
 		if not character or (character:GetPivot().Position - anchor.Position).Magnitude > limit then
 			window.close()
 		end

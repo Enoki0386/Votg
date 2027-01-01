@@ -17,15 +17,15 @@ local C = Style.Color
 local Guide = {}
 
 local function isFree(item: Types.OwnedItem): boolean
-	return item.listing == nil
+	return item.listing == nil and not item.equipped
 end
 
 local function isFreeAndDirty(item: Types.OwnedItem): boolean
-	return item.listing == nil and item.level == 0
+	return isFree(item) and item.level == 0
 end
 
 local function isFreeAndClean(item: Types.OwnedItem): boolean
-	return item.listing == nil and item.level > 0
+	return isFree(item) and item.level > 0
 end
 
 local function isOnShelf(item: Types.OwnedItem): boolean
@@ -72,7 +72,7 @@ local function currentStep(): (string?, Vector3?)
 		return "Smash a crate in the garage!", garage
 	elseif refined == 0 then
 		if #Inventory.list(isFreeAndDirty) > 0 then
-			return "Clean items are worth more. Wash one in your workshop!", spot("Station1")
+			return "Clean items are worth more. Wash one on your workbench!", spot("Workbench")
 		end
 		return "Smash another crate, then wash what you find!", garage
 	elseif #Inventory.list(isFreeAndClean) > 0 then
@@ -130,7 +130,7 @@ function Guide.start(gui: ScreenGui)
 		-- Coins arrive avec la sauvegarde : avant, l'étape serait fausse.
 		local loaded = Players.LocalPlayer:GetAttribute("Coins") ~= nil
 		local text: string?, position: Vector3? = nil, nil
-		if loaded then
+		if loaded and Inventory.setting("guide") then
 			text, position = currentStep()
 		end
 		banner.Visible = text ~= nil

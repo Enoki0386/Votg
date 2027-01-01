@@ -18,7 +18,7 @@ local LootReveal = {}
 function LootReveal.start(gui: ScreenGui)
 	local row = Ui.frame(gui, "Loot", UDim2.fromOffset(460, 160))
 	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.fromScale(0.5, 0.94)
+	row.Position = UDim2.fromScale(0.5, 0.84)
 	Ui.autoScale(row)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal

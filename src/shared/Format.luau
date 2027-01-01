@@ -20,6 +20,12 @@ function Format.coins(value: number): string
 	return `{Format.number(value)} {if math.floor(value) == 1 then "coin" else "coins"}`
 end
 
+-- Probabilité entre 0 et 1, avec une décimale seulement quand elle est petite.
+function Format.percent(chance: number): string
+	local percent = chance * 100
+	return if percent >= 10 then `{math.round(percent)}%` else `{math.round(percent * 10) / 10}%`
+end
+
 -- Durée approchée, arrondie vers le haut : « 45 sec », « 3 min ».
 function Format.duration(seconds: number): string
 	if seconds < 60 then

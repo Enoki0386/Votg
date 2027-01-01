@@ -55,10 +55,35 @@ for zoneId, zone in Config.Zones do
 		print(`{zoneId} {rarity}: {string.format("%.1f", share)} %`)
 	end
 end
+-- Chances affichées dans le livre : elles totalisent 100 % par zone.
+local chances = {}
+for itemId, def in Items do
+	chances[def.zone] = (chances[def.zone] or 0) + Loot.chance(itemId)
+end
+for zoneId, sum in chances do
+	check(math.abs(sum - 1) < 1e-9, `{zoneId} : les chances font {sum * 100} %`)
+end
+
+-- Conteneurs : taille, raretés, et un prix de départ nettement sous la valeur moyenne.
+check(#Style.Containers == #Config.ContainerTiers, "une couleur par conteneur")
+for _, tier in Config.ContainerTiers do
+	local worth = 0
+	for _ = 1, 4000 do
+		local loot = Loot.rollContainer(tier, "garage", random)
+		check(#loot >= tier.minItems and #loot <= tier.maxItems, "taille de conteneur")
+		for _, itemId in loot do
+			check(tier.rarityWeights[Items[itemId].rarity] > 0, "rareté impossible dans ce conteneur")
+			worth += Pricing.value(itemId, 0) / 4000
+		end
+	end
+	print(`{tier.name}: départ {tier.startPrice}, valeur moyenne {math.round(worth)}`)
+	check(tier.startPrice < worth * 0.6, `{tier.name} : prix de départ trop haut`)
+end
+
 -- Prix et affinage.
 check(#Style.Levels == #Config.Refinements + 1, "un nom d'état par niveau")
 for _, refinement in Config.Refinements do
-	check(Toy.Stations[refinement.id] ~= nil, `{refinement.id} : poste manquant`)
+	check(Toy.Tools[refinement.id] ~= nil, `{refinement.id} : outil manquant`)
 end
 for itemId in Items do
 	for level = 0, #Config.Refinements do

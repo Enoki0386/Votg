@@ -1,24 +1,22 @@
 --!strict
--- Fiche d'un objet au survol (ou au toucher) : rareté, état, valeur estimée, prochaine étape d'affinage.
+-- Fiche d'un objet au survol (ou au toucher) : rareté, état et valeur de base.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
-local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(script.Parent.Ui)
 
 local C = Style.Color
-local WIDTH, HEIGHT, GAP = 250, 166, 12
+local WIDTH, HEIGHT, GAP = 250, 116, 12
 
 local gui: ScreenGui
 local box: Frame
 local nameLabel: TextLabel
 local stateLabel: TextLabel
 local valueLabel: TextLabel
-local nextLabel: TextLabel
 local owner: GuiObject?
 
 local ItemInfo = {}
@@ -41,7 +39,6 @@ function ItemInfo.start()
 	nameLabel = line(8, 32, 25, C.white)
 	stateLabel = line(40, 24, 18, C.white)
 	valueLabel = line(68, 40, 28, C.goldLight)
-	nextLabel = line(112, 44, 17, C.blueLight)
 end
 
 function ItemInfo.hide()
@@ -67,17 +64,7 @@ local function show(card: GuiObject, item: Types.OwnedItem)
 	nameLabel.Text = def.name
 	stateLabel.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 	stateLabel.TextColor3 = rarity.color:Lerp(C.white, 0.35)
-	valueLabel.Text = `Worth ~{Format.coins(Pricing.value(item.id, item.level))}`
-	local nextStep = Config.Refinements[item.level + 1]
-	local listing = item.listing
-	if listing then
-		nextLabel.Text = `For sale: {Format.coins(listing.price)}`
-	elseif nextStep then
-		nextLabel.Text =
-			`{nextStep.action} it to reach ~{Format.coins(Pricing.value(item.id, item.level + 1))}`
-	else
-		nextLabel.Text = "Top condition!"
-	end
+	valueLabel.Text = `Value: {Format.coins(def.value)}`
 	box.Visible = true
 	place(card)
 end

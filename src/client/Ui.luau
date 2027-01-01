@@ -160,6 +160,7 @@ end
 export type Button = {
 	base: Frame,
 	set: (text: string, enabled: boolean) -> (),
+	recolor: (colors: { Color3 }) -> (),
 }
 
 -- Bouton à texte. Désactivé, il devient gris et ne répond plus.
@@ -175,6 +176,11 @@ function Ui.button(
 	local label = Ui.text(plate.face, text, textSize, C.white, 3)
 	label.ZIndex = 2
 	local active = true
+	local current = colors
+	local function paint()
+		plate.face.BackgroundColor3 = if active then current[1] else C.stone
+		plate.base.BackgroundColor3 = if active then current[2] else C.stoneDark
+	end
 	Ui.clickable(plate, function()
 		if active then
 			onActivated()
@@ -185,8 +191,11 @@ function Ui.button(
 		set = function(newText, enabled)
 			label.Text = newText
 			active = enabled
-			plate.face.BackgroundColor3 = if enabled then colors[1] else C.stone
-			plate.base.BackgroundColor3 = if enabled then colors[2] else C.stoneDark
+			paint()
+		end,
+		recolor = function(newColors)
+			current = newColors
+			paint()
 		end,
 	}
 end
@@ -224,8 +233,8 @@ function Ui.clear(parent: Instance)
 	end
 end
 
--- Icône 3D d'un modèle jouet, cadrée automatiquement.
-function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): ViewportFrame
+-- Icône 3D d'un modèle jouet, cadrée automatiquement. Renvoie aussi de quoi tourner autour (en radians).
+function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): (ViewportFrame, (angle: number) -> ())
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Icon"
 	view.Size = size
@@ -253,11 +262,15 @@ function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): Viewport
 	local center = (low + high) / 2
 	local radius = math.max(high.Y - low.Y, high.X - low.X) / 2 * 1.16
 	local distance = radius / math.tan(math.rad(10)) + (high.Z - low.Z) / 2
-	camera.CFrame = CFrame.lookAt(center + Vector3.new(0.45, 0.32, -1).Unit * distance, center)
+	local function orbit(angle: number)
+		local offset = CFrame.Angles(0, angle, 0) * (Vector3.new(0.45, 0.32, -1).Unit * distance)
+		camera.CFrame = CFrame.lookAt(center + offset, center)
+	end
+	orbit(0)
 	camera.Parent = view
 	view.CurrentCamera = camera
 	view.Parent = parent
-	return view
+	return view, orbit
 end
 
 -- Rayons qui tournent derrière une récompense.

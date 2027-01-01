@@ -3,12 +3,17 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 export type RemoteName =
-	"InventoryChanged" -- serveur -> client : Types.Inventory
-	| "CrateOpened" -- serveur -> client : { string } (ids d'objets)
+	"InventoryChanged" -- serveur -> client : Types.Inventory, objets découverts
+	| "CrateOpened" -- serveur -> client : { string } (objets déjà connus)
 	| "CrateHit" -- serveur -> client : position, dégâts
 	| "Notify" -- serveur -> client : string
 	| "ShopVisit" -- serveur -> client : Types.Visit
 	| "OfflineSales" -- serveur -> client : nombre d'objets, pièces gagnées
+	| "Discovered" -- serveur -> client : { string } (objets obtenus pour la première fois)
+	| "EquipItem" -- client -> serveur : uid, équiper ou non
+	| "UnlockStep" -- client -> serveur
+	| "SetSetting" -- client -> serveur : nom, valeur
+	| "BidContainer" -- client -> serveur : numéro, offre
 	| "RefineItem" -- client -> serveur : uid
 	| "ListItem" -- client -> serveur : uid, Types.ListingKind, prix
 	| "UnlistItem" -- client -> serveur : uid
@@ -22,6 +27,11 @@ local NAMES: { RemoteName } = {
 	"Notify",
 	"ShopVisit",
 	"OfflineSales",
+	"Discovered",
+	"EquipItem",
+	"UnlockStep",
+	"SetSetting",
+	"BidContainer",
 	"RefineItem",
 	"ListItem",
 	"UnlistItem",

@@ -28,7 +28,14 @@ end
 
 local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
 	local data, item = findItem(player, uid)
-	if not data or not item or item.listing or typeof(kind) ~= "string" or not KINDS[kind] then
+	if
+		not data
+		or not item
+		or item.listing
+		or item.equipped
+		or typeof(kind) ~= "string"
+		or not KINDS[kind]
+	then
 		return
 	end
 	if typeof(price) ~= "number" or not Pricing.isValidPrice(price, item.id, item.level) then

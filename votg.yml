@@ -66,3 +66,13 @@ globals:
     any: true
   math.random:
     any: true
+  RaycastParams.new:
+    any: true
+  NumberRange.new:
+    any: true
+  Vector3.xAxis:
+    any: true
+  Vector2.zero:
+    any: true
+  CFrame.fromAxisAngle:
+    any: true

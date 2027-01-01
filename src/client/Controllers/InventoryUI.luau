@@ -1,22 +1,28 @@
 --!strict
+-- Sac à dos : cliquer sur un objet pour l'équiper ou l'emmener à l'établi.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Inventory = require(script.Parent.Parent.Inventory)
 local ItemCard = require(script.Parent.Parent.ItemCard)
 local Ui = require(script.Parent.Parent.Ui)
 local Window = require(script.Parent.Parent.Window)
-local Hud = require(script.Parent.Hud)
+local Restore = require(script.Parent.Restore)
 
 local C = Style.Color
 
 local InventoryUI = {}
 
-function InventoryUI.start(gui: ScreenGui, column: Frame)
+function InventoryUI.start(gui: ScreenGui): Window.Window
+	local selected: string? = nil
 	local render: () -> ()
-	local window = Window.new(gui, "Backpack", Toy.backpack(), Vector2.new(736, 500), function()
+	local window = Window.new(gui, "Backpack", Toy.backpack(), Vector2.new(900, 520), function()
 		render()
 	end)
 
@@ -26,7 +32,8 @@ function InventoryUI.start(gui: ScreenGui, column: Frame)
 	count.Size = UDim2.fromOffset(160, 38)
 	count.TextXAlignment = Enum.TextXAlignment.Right
 
-	local empty = Ui.frame(window.well, "Empty", UDim2.fromScale(1, 1))
+	local left = Ui.frame(window.well, "List", UDim2.new(1, -272, 1, 0))
+	local empty = Ui.frame(left, "Empty", UDim2.fromScale(1, 1))
 	local emptyIcon = Ui.icon(empty, Toy.crate(), UDim2.fromOffset(150, 150))
 	emptyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
 	emptyIcon.Position = UDim2.new(0.5, 0, 0.5, -40)
@@ -34,7 +41,62 @@ function InventoryUI.start(gui: ScreenGui, column: Frame)
 	emptyText.AnchorPoint = Vector2.new(0.5, 0)
 	emptyText.Position = UDim2.new(0.5, 0, 0.5, 44)
 	emptyText.Size = UDim2.fromOffset(480, 70)
-	local scroll = Ui.grid(window.well, Vector2.new(ItemCard.Width, ItemCard.Height))
+	local scroll = Ui.grid(left, Vector2.new(ItemCard.Width, ItemCard.Height))
+
+	local right = Ui.frame(window.well, "Detail", UDim2.new(0, 256, 1, -16), C.blueDark)
+	right.AnchorPoint = Vector2.new(1, 0)
+	right.Position = UDim2.new(1, -8, 0, 8)
+	Ui.corner(right, 16)
+	local iconHolder = Ui.frame(right, "Icon", UDim2.fromOffset(120, 120), C.blueLight)
+	iconHolder.AnchorPoint = Vector2.new(0.5, 0)
+	iconHolder.Position = UDim2.new(0.5, 0, 0, 10)
+	Ui.corner(iconHolder, 20)
+	local function line(y: number, height: number, size: number, color: Color3): TextLabel
+		local label = Ui.text(right, "", size, color, 2.5)
+		label.Position = UDim2.fromOffset(8, y)
+		label.Size = UDim2.new(1, -16, 0, height)
+		return label
+	end
+	local name = line(134, 30, 24, C.white)
+	local state = line(164, 22, 17, C.white)
+	local value = line(188, 28, 22, C.goldLight)
+	local boost = line(218, 44, 17, C.blueLight)
+
+	local equip = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.green, C.greenDark }, 24, function()
+		local item = selected and Inventory.get(selected)
+		if selected and item then
+			Net.get("EquipItem"):FireServer(selected, not item.equipped)
+		end
+	end)
+	equip.base.Position = UDim2.fromOffset(14, 274)
+	local clean = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.gold, C.goldDark }, 22, function()
+		if selected then
+			Restore.carry(selected)
+			window.close()
+		end
+	end)
+	clean.base.Position = UDim2.fromOffset(14, 336)
+
+	local function renderDetail()
+		Ui.clear(iconHolder)
+		local item = selected and Inventory.get(selected)
+		right.Visible = item ~= nil
+		if not item then
+			return
+		end
+		local def = Items[item.id]
+		local rarity = Config.Rarities[def.rarity]
+		Ui.icon(iconHolder, Toy.item(item.id, item.level), UDim2.fromScale(1, 1))
+		name.Text = def.name
+		state.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
+		state.TextColor3 = rarity.color:Lerp(C.white, 0.35)
+		value.Text = `Value: {Format.coins(def.value)}`
+		local percent = math.round(Pricing.equipBoost(item.id, item.level) * 100)
+		boost.Text = if item.listing then "For sale in your shop" else `Equipped: +{percent}% crate damage`
+		equip.set(if item.equipped then "Unequip" else "Equip", item.listing == nil)
+		local full = item.level >= #Config.Refinements
+		clean.set(if full then "Fully restored" else "Take to workbench", not full and item.listing == nil)
+	end
 
 	render = function()
 		if not window.isOpen() then
@@ -42,21 +104,23 @@ function InventoryUI.start(gui: ScreenGui, column: Frame)
 		end
 		Ui.clear(scroll)
 		local entries = Inventory.list()
+		if not selected or not Inventory.get(selected) then
+			selected = if entries[1] then entries[1].uid else nil
+		end
 		for index, entry in entries do
-			ItemCard.new(scroll, entry.item).LayoutOrder = index
+			ItemCard.new(scroll, entry.item, function()
+				selected = entry.uid
+				renderDetail()
+			end).LayoutOrder =
+				index
 		end
 		count.Text = `{#entries}/{Config.InventoryCapacity}`
 		empty.Visible = #entries == 0
+		renderDetail()
 	end
 
-	Hud.addTile(column, "Items", Toy.backpack(), { C.goldLight, C.goldDark }, 3, function()
-		if window.isOpen() then
-			window.close()
-		else
-			window.open()
-		end
-	end)
 	Inventory.onChanged(render)
+	return window
 end
 
 return InventoryUI

@@ -104,7 +104,16 @@ local function addText(part, text, face)
 	return label
 end
 
+-- Emplacement de l'auction house, à droite de la place : ni arbre ni colline dessus.
+local HOUSE = { x = 88, z = 0, halfX = 34, halfZ = 40 }
+local function isHouse(x, z, margin)
+	return math.abs(x - HOUSE.x) < HOUSE.halfX + margin and math.abs(z - HOUSE.z) < HOUSE.halfZ + margin
+end
+
 local function addTree(parent, x, z, scale)
+	if isHouse(x, z, 2) then
+		return
+	end
 	local palettes = {
 		{ Color3.fromRGB(44, 168, 74), Color3.fromRGB(78, 204, 84) },
 		{ Color3.fromRGB(30, 156, 104), Color3.fromRGB(56, 196, 122) },
@@ -180,6 +189,9 @@ local function buildGround(parent)
 	local z = GROUND_CENTER.Z - halfZ + 8
 	while z < GROUND_CENTER.Z + halfZ do
 		for _, side in { -1, 1 } do
+			if isHouse(side * halfX, z, 18) then
+				continue
+			end
 			local width, height = random(34, 50), random(18, 40)
 			local color = greens[math.floor(random(1, 3.999))]
 			detail(
@@ -231,26 +243,24 @@ local function buildGround(parent)
 	end
 end
 
--- Chemin clair bordé d'un liseré, avec des dalles en quinconce.
-local function buildPath(parent, name, centerX, z1, z2, width)
-	local length, middle = z2 - z1, (z1 + z2) / 2
-	addPart(
-		parent,
-		`{name}Curb`,
-		Vector3.new(width + 3, 0.5, length),
-		CFrame.new(centerX, 0.05, middle),
-		C.curb
-	)
-	addPart(parent, name, Vector3.new(width, 0.6, length), CFrame.new(centerX, 0.08, middle), C.path)
+-- Chemin clair bordé d'un liseré, avec des dalles en quinconce. Le long de Z, ou de X si alongX.
+local function buildPath(parent, name, center, from, to, width, alongX)
+	local length, middle = to - from, (from + to) / 2
+	local base = if alongX
+		then CFrame.new(middle, 0, center) * CFrame.Angles(0, math.pi / 2, 0)
+		else CFrame.new(center, 0, middle)
+	addPart(parent, `{name}Curb`, Vector3.new(width + 3, 0.5, length), base * CFrame.new(0, 0.05, 0), C.curb)
+	addPart(parent, name, Vector3.new(width, 0.6, length), base * CFrame.new(0, 0.08, 0), C.path)
 	local step, columns = 8, math.floor(width / 8)
 	for row = 0, math.floor(length / step) - 1 do
 		for column = 0, columns - 1 do
 			if (row + column) % 2 == 0 then
+				local x, z = (column - (columns - 1) / 2) * step, -length / 2 + (row + 0.5) * step
 				local slab = addPart(
 					parent,
 					"Slab",
 					Vector3.new(step - 0.8, 0.1, step - 0.8),
-					CFrame.new(centerX + (column - (columns - 1) / 2) * step, 0.37, z1 + (row + 0.5) * step),
+					base * CFrame.new(x, 0.37, z),
 					C.pathAlt
 				)
 				slab.CastShadow = false
@@ -333,9 +343,11 @@ local function buildPlaza(parent)
 		addTree(decor, side * 38, 22, 1.1)
 		addTree(decor, side * 40, -20, 1.2)
 		addTree(decor, side * 54, 4, 1.35)
-		addFlowers(decor, side * 42, 2, 9, 7)
-		detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, -8, 40), 1.4)
-		detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, 10, 80), 1.2)
+		if side == -1 then
+			addFlowers(decor, side * 42, 2, 9, 7)
+			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, -8, 40), 1.4)
+			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, 10, 80), 1.2)
+		end
 	end
 	buildArch(decor, CFrame.new(0, 0, 27), 18, "PAWN STREET", C.pink, C.pinkDark, function(model, cframe)
 		Toy.build(model, Toy.emblem(), cframe, 1.25)
@@ -523,18 +535,16 @@ local function buildPlot(parent, index, origin)
 		end
 	end
 
-	-- Atelier, le long du mur de gauche : un poste par étape d'affinage, tourné vers la boutique.
-	for step, refinement in Config.Refinements do
-		local station = CFrame.new(-23.6, 0.8, 6 + (step - 1) * 8.5) * CFrame.Angles(0, -math.pi / 2, 0)
-		decorate(Toy.Stations[refinement.id](), station, 1, true)
-		anchor(`Station{step}`, Vector3.new(1, 1, 1), station * CFrame.new(0, 5, -1))
-		decorate(Toy.rounded("Z", 7, 2.4, 0.4, 0.8, 0, 9.4, 2.2, dark), station)
-		local board =
-			anchor(`StationSign{step}`, Vector3.new(6.6, 2, 0.2), station * CFrame.new(0, 9.4, 1.95))
-		board.Transparency = 0
-		board.Color = dark
-		addText(board, string.upper(refinement.action))
+	-- Établi unique contre le mur de gauche, avec ses outils accrochés au-dessus.
+	local bench = CFrame.new(-23.2, 0.8, 13) * CFrame.Angles(0, -math.pi / 2, 0)
+	decorate(Toy.workbench(), bench, 1, true)
+	decorate(Toy.rounded("Z", 10, 3.4, 0.3, 0.6, 0, 9.2, 2.6, C.woodLight), bench)
+	for index, step in Config.Refinements do
+		local hook = bench * CFrame.new((index - 2) * 3, 8.4, 2.1)
+		decorate(Toy.Tools[step.id](), hook, 1.1)
 	end
+	-- Centre du plateau : l'objet y est posé, et la caméra s'oriente d'après lui.
+	anchor("Workbench", Vector3.new(1, 0.2, 1), bench * CFrame.new(0, 3.4, 0))
 
 	-- Piliers derrière les vitrines : objets proposés aux autres joueurs, visibles depuis la rue.
 	for slot = 1, Config.PedestalsPerPlot do
@@ -756,10 +766,147 @@ local function buildZone(parent, zoneId, zone)
 	corner(22, halfZ + 8, Toy.barrel(C.gold, C.goldDark), 1.1)
 end
 
+-- Auction house : halle ouverte vers la place, scène au fond avec les trois conteneurs.
+local function buildAuctionHouse(parent)
+	local model = create("Model", parent, { Name = "AuctionHouse" })
+	local decor = create("Folder", model, { Name = "Decor" })
+	-- Repère local : -Z = la place, X = largeur.
+	local position = Vector3.new(HOUSE.x, 0, HOUSE.z)
+	local origin = CFrame.lookAt(position, position - Vector3.new(1, 0, 0))
+	local main, dark = C.purple, C.purpleDark
+	local function decorate(pieces, cframe, scale, collide)
+		return Toy.build(decor, pieces, origin * (cframe or CFrame.new()), scale, collide)
+	end
+
+	-- Allée depuis la place, puis sol de la halle et scène.
+	buildPath(decor, "HousePath", HOUSE.z, 29, HOUSE.x - 27, 16, true)
+	decorate(Toy.rounded("Y", 72, 0.7, 58, 5, 0, 0.1, 0, dark), nil, 1, true)
+	decorate(Toy.rounded("Y", 70, 0.8, 56, 4.4, 0, 0.16, 0, C.path), nil, 1, true)
+	for column = 0, 8 do
+		for row = 0, 3 do
+			if (column + row) % 2 == 0 then
+				local tile = addPart(
+					decor,
+					"FloorTile",
+					Vector3.new(7, 0.1, 7),
+					origin * CFrame.new((column - 4) * 7, 0.58, -22 + row * 7),
+					C.pathAlt
+				)
+				tile.CastShadow = false
+			end
+		end
+	end
+	decorate(Toy.rounded("Y", 64, 2, 27, 2, 0, 1, 12.5, main), nil, 1, true)
+	decorate(Toy.rounded("Y", 62, 0.3, 25, 1.6, 0, 2.05, 12.5, C.woodLight), nil, 1, true)
+	-- Marches sur toute la largeur utile de la scène.
+	decorate({ Toy.box(44, 1, 2.4, 0, 0.9, -2, C.white) }, nil, 1, true)
+
+	-- Mur du fond, colonnes et grande enseigne.
+	decorate({
+		Toy.box(66, 21, 1.4, 0, 10.5, 27.2, C.wall),
+		Toy.box(66.6, 4, 2, 0, 2, 27.2, main),
+		Toy.box(67, 1.6, 2.4, 0, 21.4, 27.2, dark),
+	}, nil, 1, true)
+	for _, side in { -1, 1 } do
+		decorate({
+			Toy.box(1.4, 12, 28, side * 32.6, 6, 13, C.wall),
+			Toy.box(2, 4, 28.4, side * 32.6, 2, 13, main),
+			Toy.box(2.4, 1.2, 28.6, side * 32.6, 12.4, 13, dark),
+		}, nil, 1, true)
+		for _, z in { -24, 0 } do
+			decorate({
+				Toy.cyl("Y", 4.4, 1.6, side * 32, 0.9, z, C.ink),
+				Toy.cyl("Y", 3, 21, side * 32, 10.5, z, C.white),
+				Toy.cyl("Y", 3.2, 1.6, side * 32, 5, z, main),
+				Toy.cyl("Y", 3.2, 1.6, side * 32, 16, z, main),
+				Toy.cyl("Y", 4, 1, side * 32, 21.4, z, dark),
+				Toy.ball(3.4, 3.4, 3.4, side * 32, 23.4, z, C.gold),
+			}, nil, 1, true)
+		end
+		decorate({ Toy.box(1.6, 1.4, 24, side * 32, 20.4, -12, dark) })
+	end
+	decorate(Toy.rounded("Z", 62, 8, 1.8, 2.4, 0, 20, -24, C.ink), nil, 1, true)
+	decorate(Toy.rounded("Z", 60.6, 6.8, 2.2, 2, 0, 20, -24, main))
+	local sign =
+		addPart(decor, "HouseSign", Vector3.new(54, 5.6, 0.2), origin * CFrame.new(0, 20, -25.15), main)
+	sign.CastShadow = false
+	addText(sign, "AUCTION HOUSE")
+	decorate(Toy.gavel(), CFrame.new(0, 24.4, -24), 1.9)
+
+	-- Écran du commissaire-priseur, au-dessus des conteneurs.
+	decorate(Toy.rounded("Z", 42, 6, 0.8, 1.4, 0, 17, 26, C.ink))
+	local screen =
+		addPart(model, "Screen", Vector3.new(39, 4.6, 0.2), origin * CFrame.new(0, 17, 25.5), C.blueDark)
+	screen.CastShadow = false
+	addText(screen, "NEXT AUCTION").TextColor3 = C.goldLight
+
+	for index = 1, Config.ContainerCount do
+		local container = create("Model", model, { Name = `Container{index}` })
+		local center = origin * CFrame.new((2 - index) * 17.5, 2.2, 15)
+		local anchor = addPart(container, "Anchor", Vector3.new(1, 0.2, 1), center, C.white)
+		anchor.Transparency = 1
+		anchor.CanCollide = false
+		anchor.CanTouch = false
+		anchor.CanQuery = false
+		anchor:SetAttribute("Index", index)
+		for _, part in Toy.build(container, Toy.container(), center, 1, true) do
+			if part.Color == C.white then
+				part:SetAttribute("Paint", true)
+				part.Color = Style.Containers[1]
+			end
+		end
+		for _, side in { -1, 1 } do
+			local door = {
+				Toy.box(5.1, 8, 0.5, side * 2.6, 4.6, -6.6, C.white),
+				Toy.cyl("Y", 0.35, 7.6, side * 1, 4.6, -7, C.metal),
+				Toy.cyl("Y", 0.35, 7.6, side * 3.6, 4.6, -7, C.metal),
+				Toy.box(1.5, 0.4, 0.4, side * 1.2, 4.4, -7.2, C.ink),
+			}
+			for _, part in Toy.build(container, door, center) do
+				part:SetAttribute("Side", side)
+				if part.Color == C.white then
+					part:SetAttribute("Paint", true)
+					part.Color = Style.Containers[1]
+				end
+			end
+		end
+		-- Étiquette flottante : prix et temps restant.
+		local tag = addPart(container, "Tag", Vector3.new(1, 1, 1), center * CFrame.new(0, 11.4, -6), C.white)
+		tag.Transparency = 1
+		tag.CanCollide = false
+		tag.CanTouch = false
+		tag.CanQuery = false
+		local gui = create("BillboardGui", tag, { Size = UDim2.fromScale(13, 4), MaxDistance = 130 })
+		local text = create("TextLabel", gui, {
+			Name = "Label",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			FontFace = roblox.Font.fromEnum(Style.Font),
+			TextColor3 = C.goldLight,
+			TextScaled = true,
+			Text = "",
+		})
+		create("UIStroke", text, { Color = C.ink, Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round })
+	end
+
+	local arrival = addPart(
+		model,
+		"Arrival",
+		Vector3.new(1, 1, 1),
+		origin * CFrame.new(0, 4, -18) * CFrame.Angles(0, math.pi, 0),
+		C.green
+	)
+	arrival.Transparency = 1
+	arrival.CanCollide = false
+	arrival.CanTouch = false
+	arrival.CanQuery = false
+end
+
 local map = create("Folder", nil, { Name = "Map" })
 buildGround(map)
 buildPlaza(map)
 buildPlots(map)
+buildAuctionHouse(map)
 local zones = create("Folder", map, { Name = "Zones" })
 for zoneId, zone in Config.Zones do
 	buildZone(zones, zoneId, zone)

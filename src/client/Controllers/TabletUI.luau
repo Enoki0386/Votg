@@ -90,7 +90,7 @@ function TabletUI.start(gui: ScreenGui)
 	Ui.corner(iconHolder, 18)
 	local name = rightText(12, 34, 25, C.white)
 	local state = rightText(46, 24, 18, C.white)
-	local worth = rightText(74, 36, 23, C.goldLight)
+	local worth = rightText(74, 40, 20, C.goldLight)
 
 	local sell = Ui.frame(right, "Sell", UDim2.new(1, 0, 1, -122))
 	sell.Position = UDim2.fromOffset(0, 122)
@@ -214,7 +214,9 @@ function TabletUI.start(gui: ScreenGui)
 		name.Text = def.name
 		state.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 		state.TextColor3 = rarity.color:Lerp(C.white, 0.35)
-		worth.Text = `Worth ~{Format.coins(Pricing.value(item.id, item.level))}`
+		local bonus = Pricing.bonus(item.level)
+		worth.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
+			.. (if bonus > 0 then ` (+{math.round(bonus * 100)}%)` else "")
 
 		local listing = item.listing
 		if listing then
@@ -287,7 +289,7 @@ function TabletUI.start(gui: ScreenGui)
 		auctionButton.set(`Auction to players ({onPedestal}/{Config.PedestalsPerPlot})`, pedestalsLeft)
 
 		local entries = Inventory.list(function(item)
-			return (item.listing ~= nil) == (tab == "For sale")
+			return (item.listing ~= nil) == (tab == "For sale") and not item.equipped
 		end)
 		local function choose(entry: Inventory.Entry)
 			selected = entry.uid

@@ -14,6 +14,7 @@ export type Window = {
 	well: Frame,
 	setTitle: (text: string) -> (),
 	isOpen: () -> boolean,
+	toggle: () -> (),
 	open: () -> (),
 	close: () -> (),
 }
@@ -88,6 +89,13 @@ function Window.new(
 			end
 			Ui.pop(scale, 1)
 		end,
+		toggle = function()
+			if holder.Visible then
+				window.close()
+			else
+				window.open()
+			end
+		end,
 		close = function()
 			if not holder.Visible then
 				return
@@ -110,6 +118,13 @@ function Window.new(
 	Ui.text(close.face, "X", 38, C.white, 4).ZIndex = 2
 	Ui.clickable(close, window.close)
 	return window
+end
+
+-- Ferme la fenêtre ouverte, s'il y en a une.
+function Window.closeCurrent()
+	if opened then
+		opened.close()
+	end
 end
 
 return Window

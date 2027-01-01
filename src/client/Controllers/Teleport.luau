@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
@@ -71,6 +72,11 @@ function Teleport.toShop(): boolean
 		return true
 	end
 	return false
+end
+
+function Teleport.toAuction()
+	local house = Workspace:WaitForChild("Map"):WaitForChild("AuctionHouse")
+	go((house:WaitForChild("Arrival") :: BasePart).CFrame)
 end
 
 function Teleport.start()

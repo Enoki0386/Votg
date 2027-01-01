@@ -483,89 +483,152 @@ function Toy.tablet(): { Piece }
 	})
 end
 
--- Postes d'affinage, un par étape de Config.Refinements. Environ 6 studs de large.
-local stations: { [string]: () -> { Piece } } = {}
-
-function stations.wash()
+-- Établi : l'objet se pose au centre du plateau, à 3,4 studs de haut.
+function Toy.workbench(): { Piece }
 	return join(
-		rounded("Y", 6.4, 2.6, 3.8, 1, 0, 1.6, 0, C.blue),
-		rounded("Y", 6.8, 0.6, 4.2, 1.1, 0, 3, 0, C.white),
+		rounded("Y", 11, 0.7, 5, 0.9, 0, 3, 0, C.woodLight),
+		rounded("Y", 5.4, 0.15, 4, 1, 0, 3.4, 0, C.teal),
 		{
-			box(5, 0.3, 2.6, 0, 3.25, 0, C.blueLight),
-			cyl("Y", 0.5, 2.6, 0, 4.4, 1.5, C.metal),
-			cyl("Z", 0.5, 1.6, 0, 5.6, 0.9, C.metal),
-			cyl("Y", 0.6, 0.6, 0, 5.3, 0.2, C.metal),
-			cyl("Y", 0.3, 1.8, 0, 4.2, 0.2, C.blueLight),
-			ball(1.1, 1.1, 1.1, -1.6, 3.5, -0.3, C.white),
-			ball(0.8, 0.8, 0.8, -0.9, 3.5, 0.5, C.white),
-			ball(0.9, 0.9, 0.9, 1.5, 3.5, 0.3, C.white),
-			ball(0.6, 0.6, 0.6, 2, 3.5, -0.5, C.white),
+			box(9.4, 0.6, 3.6, 0, 0.7, 0, C.woodDark),
+			box(0.9, 2.8, 0.9, -4.5, 1.4, -1.6, C.woodDark),
+			box(0.9, 2.8, 0.9, 4.5, 1.4, -1.6, C.woodDark),
+			box(0.9, 2.8, 0.9, -4.5, 1.4, 1.6, C.woodDark),
+			box(0.9, 2.8, 0.9, 4.5, 1.4, 1.6, C.woodDark),
+			-- Seau et éponge
+			cyl("Y", 1.7, 1.4, -4.2, 4, 0.6, C.blue),
+			cyl("Y", 1.4, 0.1, -4.2, 4.7, 0.6, C.blueLight),
+			box(1.1, 0.5, 0.8, -4, 3.6, -1.3, C.gold),
+			-- Lampe d'atelier
+			cyl("Y", 1.5, 0.3, 4.3, 3.5, 1.2, C.ink),
+			cyl("Y", 0.3, 3.4, 4.3, 5.2, 1.2, C.ink),
+			ball(1.7, 1.3, 1.7, 3.9, 7, 0.8, C.red),
+			neon(ball(1, 0.8, 1, 3.7, 6.6, 0.6, C.goldLight)),
 		}
 	)
 end
 
-function stations.polish()
-	return join(rounded("Y", 6.6, 0.7, 3.8, 0.8, 0, 3, 0, C.woodLight), {
-		box(5.4, 2.6, 2.8, 0, 1.4, 0, C.purple),
-		box(1.6, 1.4, 1.6, 0, 4, 0.2, C.purpleDark),
-		cyl("X", 0.5, 4.6, 0, 4.5, 0.2, C.metal),
-		cyl("X", 2.6, 0.8, -2, 4.7, 0.2, C.white),
-		cyl("X", 1, 0.9, -2, 4.7, 0.2, C.gold),
-		cyl("X", 2.6, 0.8, 2, 4.7, 0.2, C.pink),
-		cyl("X", 1, 0.9, 2, 4.7, 0.2, C.gold),
+-- Outil tenu pendant chaque étape, pointé vers le bas.
+local tools: { [string]: () -> { Piece } } = {}
+
+function tools.wash()
+	return join(rounded("Y", 1.5, 0.6, 1, 0.3, 0, 0.3, 0, C.gold), {
+		box(1.4, 0.2, 0.9, 0, 0.7, 0, C.green),
 	})
 end
 
-function stations.restore()
-	return join(rounded("Y", 6.6, 0.7, 3.8, 0.8, 0, 3, 0, C.woodLight), {
-		box(5.4, 2.6, 2.8, 0, 1.4, 0, C.orangeDark),
-		cyl("Y", 1.2, 1.3, -2.2, 4, 0.5, C.gold),
-		cyl("Y", 1.2, 1.3, -0.9, 4, 0.8, C.red),
-		cyl("Y", 0.9, 0.2, -2.2, 4.7, 0.5, C.goldLight),
-		box(0.4, 0.4, 2.2, 0.8, 3.6, -0.2, C.woodDark),
-		box(1.5, 0.8, 0.7, 0.8, 3.8, 0.9, C.metal),
-		cyl("Y", 1.4, 0.3, 2.3, 3.5, 0.5, C.ink),
-		cyl("Y", 0.3, 1.6, 2.3, 4.2, 0.5, C.ink),
-		neon(ball(1.2, 1, 1.2, 2.1, 5.2, 0.2, C.goldLight)),
-	})
+function tools.polish()
+	return { ball(1.5, 0.7, 1.3, 0, 0.35, 0, C.pink), ball(0.9, 0.6, 0.8, 0.2, 0.8, 0, C.white) }
 end
 
-Toy.Stations = stations
-
-local CUSTOMER_COLORS = {
-	{ C.red, C.blueDark, C.gold },
-	{ C.teal, C.purpleDark, C.pink },
-	{ C.orange, C.tealDark, C.green },
-	{ C.pink, C.ink, C.blue },
-	{ C.green, C.woodDark, C.red },
-	{ C.purple, C.stoneDark, C.orange },
-}
-local SKINS = { rgb(255, 214, 170), rgb(226, 168, 120), rgb(160, 104, 72), rgb(110, 72, 54) }
-
--- Client PNJ, façon figurine. Même graine, même client.
-function Toy.customer(seed: number): { Piece }
-	local colors = CUSTOMER_COLORS[seed % #CUSTOMER_COLORS + 1]
-	local skin = SKINS[seed % #SKINS + 1]
-	local pieces = {
-		box(0.95, 1.8, 1, -0.55, 0.9, 0, colors[2]),
-		box(0.95, 1.8, 1, 0.55, 0.9, 0, colors[2]),
-		box(2.3, 2.1, 1.3, 0, 2.8, 0, colors[1]),
-		box(0.7, 1.9, 0.9, -1.5, 2.8, 0, skin),
-		box(0.7, 1.9, 0.9, 1.5, 2.8, 0, skin),
-		ball(2.1, 2.1, 2.1, 0, 4.8, 0, skin),
-		ball(0.35, 0.5, 0.2, -0.4, 4.95, -0.98, C.ink),
-		ball(0.35, 0.5, 0.2, 0.4, 4.95, -0.98, C.ink),
-		ball(0.6, 0.2, 0.2, 0, 4.4, -0.98, C.ink),
+function tools.restore()
+	return {
+		box(0.8, 0.5, 0.35, 0, 0.25, 0, C.goldLight),
+		box(0.85, 0.35, 0.4, 0, 0.65, 0, C.metal),
+		box(0.35, 1.5, 0.3, 0, 1.5, 0, C.red),
 	}
-	if seed % 3 == 0 then
-		table.insert(pieces, cyl("Y", 2.9, 0.25, 0, 5.5, 0, colors[3]))
-		table.insert(pieces, cyl("Y", 1.9, 1.1, 0, 6, 0, colors[3]))
-	elseif seed % 3 == 1 then
-		table.insert(pieces, ball(2.3, 1.5, 2.3, 0, 5.4, 0.2, colors[3]))
-		table.insert(pieces, box(1.6, 0.2, 1.1, 0, 5.35, -1.2, colors[3]))
-	else
-		table.insert(pieces, ball(2.4, 1.7, 2.3, 0, 5.3, 0.3, C.woodDark))
-		table.insert(pieces, ball(1.1, 1.1, 1.1, 0, 6.3, 0.5, C.woodDark))
+end
+
+Toy.Tools = tools
+
+-- Icônes de menu
+function Toy.gavel(): { Piece }
+	return {
+		box(0.6, 3.8, 0.6, 0.6, 2, 0, C.woodLight, 0, 0, 40),
+		cyl("X", 1.6, 2.6, -0.9, 3.5, 0, C.wood),
+		cyl("X", 1.8, 0.4, -2, 3.5, 0, C.gold),
+		cyl("X", 1.8, 0.4, 0.2, 3.5, 0, C.gold),
+		cyl("Y", 3, 0.6, -0.9, 0.5, 0, C.woodDark),
+		cyl("Y", 2.4, 0.3, -0.9, 0.9, 0, C.gold),
+	}
+end
+
+function Toy.book(): { Piece }
+	return {
+		box(3.2, 4, 0.9, 0, 2, 0, C.purple),
+		box(2.9, 3.7, 0.95, 0.2, 2, 0.02, C.white),
+		box(3.2, 4, 0.25, 0, 2, -0.45, C.purple),
+		box(0.5, 4.05, 1, -1.5, 2, 0, C.purpleDark),
+		ball(1.3, 1.3, 0.4, 0.2, 2.3, -0.5, C.gold),
+		box(1.4, 0.3, 0.2, 0.2, 1.1, -0.6, C.goldLight),
+	}
+end
+
+function Toy.gear(): { Piece }
+	local pieces = { cyl("Z", 3, 0.8, 0, 2, 0, C.stone) }
+	for index = 0, 3 do
+		table.insert(pieces, box(4.2, 0.9, 0.8, 0, 2, 0, C.stone, 0, 0, index * 45))
+	end
+	table.insert(pieces, cyl("Z", 1.9, 0.9, 0, 2, 0, C.stoneDark))
+	table.insert(pieces, cyl("Z", 1.2, 1, 0, 2, 0, C.ink))
+	return pieces
+end
+
+-- Petits animaux de la rue et clients des boutiques. Même graine, même animal.
+local FURS = {
+	{ rgb(226, 158, 92), rgb(255, 236, 204) },
+	{ rgb(250, 246, 240), rgb(255, 186, 200) },
+	{ rgb(150, 152, 176), rgb(236, 238, 246) },
+	{ rgb(255, 178, 92), rgb(255, 244, 222) },
+	{ rgb(140, 96, 72), rgb(240, 212, 176) },
+}
+
+function Toy.pet(seed: number): { Piece }
+	local fur = FURS[seed % #FURS + 1]
+	local main, light = fur[1], fur[2]
+	local pieces = {
+		ball(2.3, 2.1, 2.9, 0, 1.6, 0.4, main),
+		ball(1.5, 1.4, 1, 0, 1.5, -0.8, light),
+		ball(2.7, 2.5, 2.4, 0, 3.3, -0.7, main),
+		-- Visage très simple : deux yeux ronds et un museau.
+		ball(0.36, 0.5, 0.2, -0.6, 3.45, -1.82, C.ink),
+		ball(0.36, 0.5, 0.2, 0.6, 3.45, -1.82, C.ink),
+		ball(0.9, 0.6, 0.5, 0, 2.9, -1.75, light),
+		ball(0.34, 0.24, 0.2, 0, 3.08, -2, C.ink),
+	}
+	for _, x in { -0.65, 0.65 } do
+		for _, z in { -0.5, 1.3 } do
+			table.insert(pieces, cyl("Y", 0.75, 0.9, x, 0.45, z, light))
+		end
+	end
+	local kind = seed % 3
+	if kind == 0 then -- chien : oreilles tombantes
+		for _, side in { -1, 1 } do
+			table.insert(pieces, ball(0.7, 1.7, 1, side * 1.35, 3.4, -0.5, C.woodDark, side * 12))
+		end
+		table.insert(pieces, ball(0.5, 1.2, 0.5, 0, 2.6, 1.9, main))
+	elseif kind == 1 then -- chat : oreilles pointues
+		for _, side in { -1, 1 } do
+			table.insert(pieces, box(0.85, 0.85, 0.35, side * 0.8, 4.4, -0.6, main, 0, 0, 45))
+			table.insert(pieces, box(0.45, 0.45, 0.4, side * 0.8, 4.35, -0.66, C.pink, 0, 0, 45))
+		end
+		table.insert(pieces, ball(0.45, 2.2, 0.45, 0, 2.9, 1.9, main))
+	else -- lapin : longues oreilles
+		for _, side in { -1, 1 } do
+			table.insert(pieces, ball(0.7, 2.4, 0.5, side * 0.6, 5.2, -0.4, main, side * -8))
+			table.insert(pieces, ball(0.36, 1.7, 0.3, side * 0.6, 5.2, -0.56, C.pink, side * -8))
+		end
+		table.insert(pieces, ball(0.9, 0.9, 0.9, 0, 1.8, 1.9, light))
+	end
+	return pieces
+end
+
+-- Conteneur : coque sans portes, ouverte vers -Z. Largeur 11, hauteur 9, profondeur 13.
+function Toy.container(): { Piece }
+	local shell = C.white -- repeint par le serveur à la couleur du conteneur
+	local pieces = {
+		box(11, 0.6, 13, 0, 0.3, 0, C.ink),
+		box(11, 0.6, 13, 0, 8.9, 0, shell),
+		box(11, 9, 0.5, 0, 4.5, 6.4, shell),
+		box(0.5, 9, 13, -5.3, 4.5, 0, shell),
+		box(0.5, 9, 13, 5.3, 4.5, 0, shell),
+	}
+	for _, side in { -1, 1 } do
+		for index = -2, 2 do
+			table.insert(pieces, box(0.3, 7.8, 1.1, side * 5.6, 4.5, index * 2.4, shell))
+		end
+		for _, z in { -6.3, 6.3 } do
+			table.insert(pieces, box(0.9, 9.4, 0.9, side * 5.3, 4.7, z, C.ink))
+		end
 	end
 	return pieces
 end

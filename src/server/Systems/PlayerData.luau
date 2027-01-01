@@ -12,13 +12,16 @@ local Types = require(ReplicatedStorage.Shared.Types)
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
-	version = 2,
+	version = 3,
 	coins = 0,
 	cratesOpened = 0,
 	itemsSold = 0,
 	itemsRefined = 0,
 	nextItemUid = 1,
 	inventory = {},
+	discovered = {},
+	unlockedSteps = 1,
+	settings = { pets = true, guide = true, shadows = true },
 }
 
 -- Les essais dans Studio n'écrivent jamais dans les données des vrais joueurs.
@@ -39,6 +42,16 @@ local function migrate(data: any)
 			item.clean = nil
 		end
 		data.version = 2
+	end
+	-- v2 -> v3 : livre des objets et étapes à débloquer. On garde ce que le joueur a déjà fait.
+	if data.version == 2 then
+		data.discovered = {}
+		data.unlockedSteps = 1
+		for _, item in data.inventory do
+			data.discovered[item.id] = true
+			data.unlockedSteps = math.max(data.unlockedSteps, item.level)
+		end
+		data.version = 3
 	end
 end
 

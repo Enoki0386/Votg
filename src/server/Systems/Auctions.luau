@@ -11,19 +11,18 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Bids = require(script.Parent.Bids)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
 local RateLimit = require(script.Parent.RateLimit)
 local Wallet = require(script.Parent.Wallet)
 
-type Bid = { player: Player, amount: number }
 type Auction = {
 	seller: Player,
 	uid: string,
 	listing: Types.Listing,
-	startPrice: number,
-	bids: { Bid }, -- seule la dernière réserve des pièces
+	bids: Bids.Bids,
 }
 
 local auctions: { [Types.Listing]: Auction } = {}
@@ -46,12 +45,11 @@ local function transfer(
 )
 	local item = sellerData.inventory[uid]
 	sellerData.inventory[uid] = nil
-	Inventory.add(buyerData, item.id, item.level)
 	sellerData.itemsSold += 1
 	seller:SetAttribute("ItemsSold", sellerData.itemsSold)
 	Wallet.add(seller, sellerData, price)
 	Inventory.sync(seller, sellerData)
-	Inventory.sync(buyer, buyerData)
+	Inventory.announce(buyer, Inventory.give(buyer, buyerData, { item }))
 	PlayerData.saveNow(seller)
 	PlayerData.saveNow(buyer)
 	local name = Items[item.id].name
@@ -65,8 +63,7 @@ function Auctions.open(seller: Player, uid: string, listing: Types.Listing, item
 		seller = seller,
 		uid = uid,
 		listing = listing,
-		startPrice = listing.price,
-		bids = {},
+		bids = Bids.new(listing.price),
 	}
 	if mayAnnounce(seller) then
 		for _, player in Players:GetPlayers() do
@@ -80,24 +77,17 @@ end
 -- Retire une enchère sans offre. Renvoie false si quelqu'un a déjà enchéri.
 function Auctions.cancel(listing: Types.Listing): boolean
 	local auction = auctions[listing]
-	if auction and #auction.bids > 0 then
+	if auction and Bids.top(auction.bids) then
 		return false
 	end
 	auctions[listing] = nil
 	return true
 end
 
-local function releaseTop(auction: Auction)
-	local top = auction.bids[#auction.bids]
-	if top then
-		Wallet.unreserve(top.player, top.amount)
-	end
-end
-
 local function publishTop(auction: Auction)
-	local top = auction.bids[#auction.bids]
-	auction.listing.price = if top then top.amount else auction.startPrice
-	auction.listing.bidder = if top then top.player.DisplayName else nil
+	local top = Bids.top(auction.bids)
+	auction.listing.price = if top then top.amount else auction.bids.startPrice
+	auction.listing.bidder = if top then top.name else nil
 	local data = PlayerData.get(auction.seller)
 	if data then
 		Inventory.sync(auction.seller, data)
@@ -109,19 +99,21 @@ local function finish(auction: Auction)
 	auctions[listing] = nil
 	local sellerData = PlayerData.get(auction.seller)
 	local item = sellerData and sellerData.inventory[auction.uid]
-	local top = auction.bids[#auction.bids]
-	releaseTop(auction)
+	local top = Bids.top(auction.bids)
+	local winner = top and top.player
+	Bids.release(auction.bids)
 	if not sellerData or not item or item.listing ~= listing then
 		return
 	end
-	local buyerData = top and PlayerData.get(top.player)
+	local buyerData = winner and PlayerData.get(winner)
 	if
 		top
+		and winner
 		and buyerData
 		and Inventory.hasRoom(buyerData, 1)
-		and Wallet.spend(top.player, buyerData, top.amount)
+		and Wallet.spend(winner, buyerData, top.amount)
 	then
-		transfer(auction.seller, sellerData, auction.uid, top.player, buyerData, top.amount)
+		transfer(auction.seller, sellerData, auction.uid, winner, buyerData, top.amount)
 		return
 	end
 	item.listing = nil
@@ -194,62 +186,27 @@ local function bid(buyer: Player, sellerId: unknown, uid: unknown, amount: unkno
 		notify(buyer, "Someone already bid higher.")
 		return
 	end
-	local previous = auction.bids[#auction.bids]
-	if previous and previous.player == buyer then
-		notify(buyer, "You already have the highest bid.")
+	local placed, problem = Bids.place(auction.bids, buyer, amount)
+	if not placed then
+		notify(buyer, problem)
 		return
 	end
-	if not Wallet.reserve(buyer, buyerData, amount) then
-		notify(buyer, "Not enough coins.")
-		return
-	end
-	if previous then
-		Wallet.unreserve(previous.player, previous.amount)
-		notify(previous.player, `{buyer.DisplayName} outbid you!`)
-	end
-	table.insert(auction.bids, { player = buyer, amount = amount })
 	listing.endsAt = math.max(endsAt, now + Config.AuctionExtendSeconds)
-	publishTop(auction)
-end
-
--- Un enchérisseur part : on revient à la meilleure offre encore valable.
-local function dropBidder(auction: Auction, player: Player)
-	local top = auction.bids[#auction.bids]
-	local wasTop = top ~= nil and top.player == player
-	if wasTop then
-		releaseTop(auction)
-	end
-	for index = #auction.bids, 1, -1 do
-		if auction.bids[index].player == player then
-			table.remove(auction.bids, index)
-		end
-	end
-	if not wasTop then
-		return
-	end
-	while #auction.bids > 0 do
-		local candidate = auction.bids[#auction.bids]
-		local data = PlayerData.get(candidate.player)
-		if data and Wallet.reserve(candidate.player, data, candidate.amount) then
-			break
-		end
-		table.remove(auction.bids)
-	end
 	publishTop(auction)
 end
 
 local function onReleasing(player: Player)
 	for listing, auction in auctions do
 		if auction.seller == player then
-			releaseTop(auction)
+			Bids.release(auction.bids)
 			auctions[listing] = nil
 			local data = PlayerData.get(player)
 			local item = data and data.inventory[auction.uid]
 			if item then
 				item.listing = nil
 			end
-		else
-			dropBidder(auction, player)
+		elseif Bids.drop(auction.bids, player) then
+			publishTop(auction)
 		end
 	end
 end

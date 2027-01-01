@@ -21,7 +21,8 @@ local function refine(player: Player, uid: unknown)
 		return
 	end
 	local item = data.inventory[uid]
-	if not item or item.listing then
+	-- Le niveau de l'objet impose l'ordre : laver, puis polir, puis restaurer.
+	if not item or item.listing or item.level + 1 > data.unlockedSteps then
 		return
 	end
 	local cost = Pricing.refineCost(item.id, item.level)
@@ -38,14 +39,37 @@ local function refine(player: Player, uid: unknown)
 	Inventory.sync(player, data)
 end
 
+-- Débloque l'étape suivante, dans l'ordre.
+local function unlock(player: Player)
+	local data = PlayerData.get(player)
+	local step = data and Config.Refinements[data.unlockedSteps + 1]
+	if not data or not step then
+		return
+	end
+	if not Wallet.spend(player, data, step.unlock) then
+		Net.get("Notify"):FireClient(player, "Not enough coins yet.")
+		return
+	end
+	data.unlockedSteps += 1
+	player:SetAttribute("UnlockedSteps", data.unlockedSteps)
+	Net.get("Notify"):FireClient(player, `{step.action} unlocked!`)
+end
+
 function Workshop.init()
 	PlayerData.onLoaded(function(player, data)
+		player:SetAttribute("UnlockedSteps", data.unlockedSteps)
 		player:SetAttribute("ItemsRefined", data.itemsRefined)
 	end)
 	local allowed = RateLimit.new(Config.RefineCooldown)
 	Net.get("RefineItem").OnServerEvent:Connect(function(player, uid)
 		if allowed(player) then
 			refine(player, uid)
+		end
+	end)
+	local mayUnlock = RateLimit.new(0.5)
+	Net.get("UnlockStep").OnServerEvent:Connect(function(player)
+		if mayUnlock(player) then
+			unlock(player)
 		end
 	end)
 end

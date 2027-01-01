@@ -110,7 +110,7 @@ function Hud.addTile(
 	Ui.clickable(plate, onActivated)
 end
 
-function Hud.start(): (ScreenGui, Frame)
+function Hud.start(): ScreenGui
 	local player = Players.LocalPlayer
 	local gui = Ui.screen("VotgHud", 0)
 
@@ -138,7 +138,13 @@ function Hud.start(): (ScreenGui, Frame)
 	end
 	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCrates)
 	refreshCrates()
-	addStat(column, "Damage", Toy.glove(), 2)(tostring(Config.BaseDamage))
+	local setDamage = addStat(column, "Damage", Toy.glove(), 2)
+	local function refreshDamage()
+		local damage = player:GetAttribute("Damage")
+		setDamage(tostring(if typeof(damage) == "number" then damage else Config.BaseDamage))
+	end
+	player:GetAttributeChangedSignal("Damage"):Connect(refreshDamage)
+	refreshDamage()
 
 	local showMessage = startMessages(gui)
 	Hud.addTile(column, "Shop", Toy.shopIcon(), { C.blueLight, C.blueDark }, 4, function()
@@ -147,9 +153,10 @@ function Hud.start(): (ScreenGui, Frame)
 		end
 	end)
 	Hud.addTile(column, "Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 5, Teleport.toSpawn)
+	Hud.addTile(column, "Auction", Toy.gavel(), { C.purple, C.purpleDark }, 6, Teleport.toAuction)
 
 	Net.get("Notify").OnClientEvent:Connect(showMessage)
-	return gui, column
+	return gui
 end
 
 return Hud

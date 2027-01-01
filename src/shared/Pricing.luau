@@ -7,9 +7,17 @@ local Types = require(script.Parent.Types)
 
 local Pricing = {}
 
+-- Bonus total d'un niveau : 0,5 = +50 % de la valeur de base.
+function Pricing.bonus(level: number): number
+	local total = 0
+	for step = 1, level do
+		total += Config.Refinements[step].bonus
+	end
+	return total
+end
+
 function Pricing.value(itemId: string, level: number): number
-	local factor = if level == 0 then Config.DirtyValue else Config.Refinements[level].value
-	return math.max(1, math.round(Items[itemId].value * factor))
+	return math.round(Items[itemId].value * (1 + Pricing.bonus(level)))
 end
 
 -- Prix de la prochaine étape, ou nil si l'objet est déjà au maximum.
@@ -19,6 +27,11 @@ function Pricing.refineCost(itemId: string, level: number): number?
 		return nil
 	end
 	return math.max(1, math.round(Items[itemId].value * nextStep.cost))
+end
+
+-- Bonus de dégâts d'un objet équipé.
+function Pricing.equipBoost(itemId: string, level: number): number
+	return Config.EquipBoosts[Items[itemId].rarity] * (1 + Config.EquipLevelBonus * level)
 end
 
 function Pricing.maxPrice(itemId: string, level: number): number
@@ -60,11 +73,16 @@ function Pricing.saleWindow(itemId: string, level: number, price: number): (numb
 	return nil, nil
 end
 
-function Pricing.minBid(listing: Types.Listing): number
-	if not listing.bidder then
-		return listing.price
+-- Plus petite offre acceptée : le prix de départ, puis une surenchère minimale.
+function Pricing.nextBid(price: number, hasBidder: boolean, raise: number): number
+	if not hasBidder then
+		return price
 	end
-	return listing.price + math.max(1, math.ceil(listing.price * Config.AuctionMinRaise))
+	return price + math.max(1, math.ceil(price * raise))
+end
+
+function Pricing.minBid(listing: Types.Listing): number
+	return Pricing.nextBid(listing.price, listing.bidder ~= nil, Config.AuctionMinRaise)
 end
 
 return Pricing

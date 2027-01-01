@@ -9,6 +9,7 @@ local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Equipment = require(script.Parent.Equipment)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -94,9 +95,25 @@ local function open(player: Player, data: Types.PlayerSave, crate: Crate)
 
 	local itemIds = Loot.rollCrate(crate.zoneId, random)
 	data.cratesOpened += 1
-	Inventory.grant(player, data, itemIds)
+	local items: { Types.OwnedItem } = {}
+	for _, itemId in itemIds do
+		table.insert(items, { id = itemId, level = 0 })
+	end
+	local discovered = Inventory.give(player, data, items)
 	player:SetAttribute("CratesOpened", data.cratesOpened)
-	Net.get("CrateOpened"):FireClient(player, itemIds)
+	-- Une découverte a sa propre animation ; les autres objets passent en cartes.
+	local known: { string } = {}
+	local pending = table.clone(discovered)
+	for _, itemId in itemIds do
+		local index = table.find(pending, itemId)
+		if index then
+			table.remove(pending, index)
+		else
+			table.insert(known, itemId)
+		end
+	end
+	Net.get("CrateOpened"):FireClient(player, known)
+	Inventory.announce(player, discovered)
 end
 
 -- Renvoie true si ce coup a ouvert la caisse.
@@ -127,7 +144,7 @@ local function onHit(player: Player, crate: Crate): boolean
 
 	crate.claimedBy = player
 	crate.lastHitAt = now
-	local damage = math.min(Config.BaseDamage, crate.health)
+	local damage = math.min(Equipment.damage(data), crate.health)
 	crate.health -= damage
 	Net.get("CrateHit"):FireClient(player, crate.position, damage)
 	if crate.health > 0 then
