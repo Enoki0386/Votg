@@ -1,0 +1,97 @@
+--!strict
+-- Chargement et sauvegarde. ProfileStore gère le verrou de session, les reprises et l'arrêt du serveur.
+-- Le reste du code ne touche qu'à la table renvoyée par PlayerData.get().
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+
+local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Types = require(ReplicatedStorage.Shared.Types)
+
+type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
+
+local TEMPLATE: Types.PlayerSave = {
+	version = 1,
+	coins = 0,
+	cratesOpened = 0,
+	nextItemUid = 1,
+	inventory = {},
+}
+
+-- Les essais dans Studio n'écrivent jamais dans les données des vrais joueurs.
+local STORE_NAME = if RunService:IsStudio() then "PlayerData_Studio" else "PlayerData"
+
+local store = ProfileStore.New(STORE_NAME, TEMPLATE :: any)
+local profiles: { [Player]: any } = {}
+local loadedCallbacks: { PlayerCallback } = {}
+local releasingCallbacks: { (player: Player) -> () } = {}
+
+local PlayerData = {}
+
+-- Renvoie nil si les données ne sont pas (ou plus) modifiables sans risque de perte.
+function PlayerData.get(player: Player): Types.PlayerSave?
+	local profile = profiles[player]
+	if profile and profile:IsActive() then
+		return profile.Data :: any
+	end
+	return nil
+end
+
+function PlayerData.onLoaded(callback: PlayerCallback)
+	table.insert(loadedCallbacks, callback)
+end
+
+function PlayerData.onReleasing(callback: (player: Player) -> ())
+	table.insert(releasingCallbacks, callback)
+end
+
+local function load(player: Player)
+	local profile = store:StartSessionAsync(tostring(player.UserId), {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if not profile then
+		-- Ne jamais laisser jouer avec un profil vide : il écraserait la vraie sauvegarde.
+		player:Kick("Could not load your save data. Please rejoin in a moment.")
+		return
+	end
+
+	profile:AddUserId(player.UserId)
+	profile:Reconcile()
+	profile.OnSessionEnd:Connect(function()
+		profiles[player] = nil
+		player:Kick("Your save data was opened on another server. Please rejoin.")
+	end)
+
+	if player.Parent ~= Players then
+		profile:EndSession()
+		return
+	end
+
+	profiles[player] = profile
+	for _, callback in loadedCallbacks do
+		task.spawn(callback, player, profile.Data :: any)
+	end
+end
+
+local function release(player: Player)
+	for _, callback in releasingCallbacks do
+		task.spawn(callback, player)
+	end
+	local profile = profiles[player]
+	if profile then
+		profile:EndSession()
+	end
+end
+
+function PlayerData.start()
+	Players.PlayerAdded:Connect(load)
+	Players.PlayerRemoving:Connect(release)
+	for _, player in Players:GetPlayers() do
+		task.spawn(load, player)
+	end
+end
+
+return PlayerData

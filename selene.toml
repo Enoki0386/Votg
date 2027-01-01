@@ -1,0 +1,2 @@
+std = "votg"
+exclude = ["vendor/**", "tests/**"]

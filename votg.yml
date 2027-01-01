@@ -1,0 +1,56 @@
+---
+base: luau
+name: votg
+globals:
+  game:
+    any: true
+  script:
+    any: true
+  workspace:
+    any: true
+  Instance.new:
+    any: true
+  Vector2.new:
+    any: true
+  Vector3.new:
+    any: true
+  Vector3.one:
+    any: true
+  Vector3.zero:
+    any: true
+  CFrame.new:
+    any: true
+  CFrame.Angles:
+    any: true
+  CFrame.lookAt:
+    any: true
+  Color3.new:
+    any: true
+  Color3.fromRGB:
+    any: true
+  UDim.new:
+    any: true
+  UDim2.new:
+    any: true
+  UDim2.fromScale:
+    any: true
+  UDim2.fromOffset:
+    any: true
+  Random.new:
+    any: true
+  Enum:
+    any: true
+  task.spawn:
+    any: true
+  task.delay:
+    any: true
+  task.wait:
+    any: true
+  typeof:
+    any: true
+  warn:
+    any: true
+  TweenInfo.new:
+    any: true
+  Vector3.yAxis:
+    any: true

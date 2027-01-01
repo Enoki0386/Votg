@@ -7,6 +7,7 @@ Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses
 
 ## Cadre
 - Plateforme : Roblox, code en Luau écrit par Claude Code.
+- Langue du jeu : anglais (public international).
 - Durée : 1 mois, avec l'abonnement Claude du propriétaire.
 - Objectif : un jeu qui peut rapporter (sans garantie).
 - Inspirations : les émissions d'enchères de conteneurs (Container Wars), Pet Simulator X, les simulateurs et tycoons Roblox.
@@ -19,7 +20,7 @@ Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses
 5. Toutes les 15 minutes : enchères sur 3 conteneurs.
 
 ## Règles
-- **Parcelle** : une par joueur, c'est son pawn shop. Agrandissable, aménageable, visitable.
+- **Parcelle** : une par joueur, choisie et réclamée comme dans un tycoon ; c'est son pawn shop. Agrandissable, aménageable, visitable.
 - **Objets** : rareté + zone d'origine = valeur. Chaque objet donne un boost, plus fort si la rareté est haute.
 - **Vente** : le joueur fixe son prix. Un PNJ achète si le prix est assez attractif.
 - **Enchères entre joueurs** : un joueur met un objet de sa vitrine aux enchères pour les visiteurs.
