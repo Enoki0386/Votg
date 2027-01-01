@@ -1,0 +1,16 @@
+{
+  "name": "VOTG",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" },
+      "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "vendor/ProfileStore" } }
+    },
+    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } },
+    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "Lighting": {
+      "$properties": { "ClockTime": 15, "Brightness": 2.5, "OutdoorAmbient": [0.5, 0.5, 0.55] }
+    }
+  }
+}
