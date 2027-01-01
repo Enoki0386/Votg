@@ -1,6 +1,6 @@
-# VOTG : contexte du jeu (v1, à valider)
+# VOTG : contexte du jeu (v1, validé le 2027-01-01)
 
-Statut : idée du propriétaire, reformulée. Les lignes « Proposition » viennent de Claude et ne sont pas validées.
+Statut : validé par le propriétaire, propositions de Claude comprises.
 
 ## En une phrase
 Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses, nettoie des objets sales, les revend ou les expose pour leurs boosts, et dispute des conteneurs mystère aux enchères.
@@ -9,7 +9,7 @@ Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses
 - Plateforme : Roblox, code en Luau écrit par Claude Code.
 - Durée : 1 mois, avec l'abonnement Claude du propriétaire.
 - Objectif : un jeu qui peut rapporter (sans garantie).
-- Inspirations : les émissions d'enchères de conteneurs (le propriétaire a dit « Continuous Wars », probablement Container Wars, à confirmer), Pet Simulator X, les simulateurs et tycoons Roblox.
+- Inspirations : les émissions d'enchères de conteneurs (Container Wars), Pet Simulator X, les simulateurs et tycoons Roblox.
 
 ## Boucle principale
 1. Aller dans une zone et ouvrir des caisses (1 à 3 objets par caisse).
@@ -26,7 +26,7 @@ Un simulateur Roblox où chaque joueur tient un pawn shop : il ouvre des caisses
 - **Maison des enchères** : près du spawn, 3 conteneurs au contenu caché toutes les 15 minutes, le plus offrant gagne. Version serveur, et version inter-serveur avec de meilleures récompenses.
 - **Niveaux** : ils séparent les zones faciles des zones avancées.
 
-## Propositions de Claude (à valider)
+## Choix proposés par Claude (validés)
 - Outils (pied-de-biche, puis meilleurs) plutôt que des pets en v1 : plus simple et colle au thème. Les assistants/pets viendront après.
 - Un objet vendu perd son boost : le choix « vendre ou exposer » devient le cœur du jeu.
 - Nettoyage en mini-jeu très court (frotter la saleté), accélérable par de meilleurs outils.
