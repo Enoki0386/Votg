@@ -140,7 +140,12 @@ function ContainerUI.start(gui: ScreenGui)
 		while true do
 			task.wait(0.2)
 			if window.isOpen() then
-				render()
+				-- Vendu : on laisse voir les portes s'ouvrir.
+				if attribute("Phase") == "opening" then
+					window.close()
+				else
+					render()
+				end
 			end
 		end
 	end)

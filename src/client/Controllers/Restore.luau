@@ -28,6 +28,7 @@ local C = Style.Color
 local SPOT_COUNT = 18
 local SPOT_HEALTH = 160 -- pixels à frotter par tache
 local REPLY_TIMEOUT = 3
+local FORGIVEN = 0.08 -- part de saleté oubliée sans conséquence : pas de chasse à la dernière tache
 local LIFT = 0.5 -- l'objet flotte un peu au-dessus du plateau
 local TURN_SPEED = 0.01
 -- Ce qu'on enlève : boue, voile terne, rouille.
@@ -235,12 +236,15 @@ function Restore.start(gui: ScreenGui)
 		placeModel()
 	end
 
-	local function showProgress()
+	-- Renvoie true quand l'objet est assez propre.
+	local function showProgress(): boolean
 		local left = 0
 		for _, spot in spots do
 			left += spot.health
 		end
-		fill.Size = UDim2.fromScale(math.clamp(1 - left / total, 0, 1), 1)
+		local progress = math.clamp((1 - left / total) / (1 - FORGIVEN), 0, 1)
+		fill.Size = UDim2.fromScale(progress, 1)
+		return progress >= 1
 	end
 
 	local function buildTool(step: number)
@@ -355,7 +359,7 @@ function Restore.start(gui: ScreenGui)
 		end
 		for index = #spots, 1, -1 do
 			local spot = spots[index]
-			if (spot.part.Position - hit).Magnitude < 1.25 then
+			if (spot.part.Position - hit).Magnitude < 1.4 then
 				spot.health -= distance
 				if emitter then
 					emitter:Emit(1)
@@ -368,9 +372,9 @@ function Restore.start(gui: ScreenGui)
 				end
 			end
 		end
-		showProgress()
-		if #spots == 0 and not waiting and uid then
+		if showProgress() and not waiting and uid then
 			waiting = true
+			clearSpots()
 			if emitter then
 				emitter:Emit(40)
 			end
