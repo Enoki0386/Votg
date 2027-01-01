@@ -12,9 +12,11 @@ local Types = require(ReplicatedStorage.Shared.Types)
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
-	version = 1,
+	version = 2,
 	coins = 0,
 	cratesOpened = 0,
+	itemsSold = 0,
+	itemsRefined = 0,
 	nextItemUid = 1,
 	inventory = {},
 }
@@ -29,6 +31,17 @@ local releasingCallbacks: { (player: Player) -> () } = {}
 
 local PlayerData = {}
 
+-- v1 -> v2 : « clean » (oui/non) devient « level » (niveau d'affinage).
+local function migrate(data: any)
+	if data.version == 1 then
+		for _, item in data.inventory do
+			item.level = if item.clean then 1 else 0
+			item.clean = nil
+		end
+		data.version = 2
+	end
+end
+
 -- Renvoie nil si les données ne sont pas (ou plus) modifiables sans risque de perte.
 function PlayerData.get(player: Player): Types.PlayerSave?
 	local profile = profiles[player]
@@ -36,6 +49,14 @@ function PlayerData.get(player: Player): Types.PlayerSave?
 		return profile.Data :: any
 	end
 	return nil
+end
+
+-- Sauvegarde tout de suite, après un échange entre deux joueurs.
+function PlayerData.saveNow(player: Player)
+	local profile = profiles[player]
+	if profile and profile:IsActive() then
+		profile:Save()
+	end
 end
 
 function PlayerData.onLoaded(callback: PlayerCallback)
@@ -59,6 +80,7 @@ local function load(player: Player)
 	end
 
 	profile:AddUserId(player.UserId)
+	migrate(profile.Data)
 	profile:Reconcile()
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil

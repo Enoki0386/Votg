@@ -6,12 +6,14 @@ export type Rarity = {
 	order: number,
 	weight: number,
 	color: Color3,
+	sellTimeScale: number, -- les objets rares mettent plus longtemps à trouver preneur
 }
 
 export type ItemDef = {
 	name: string,
 	zone: string,
 	rarity: RarityId,
+	value: number, -- valeur moyenne de l'objet propre, en pièces
 }
 
 export type Zone = {
@@ -24,10 +26,46 @@ export type Zone = {
 	lootCountWeights: { number }, -- poids pour 1, 2, 3... objets
 }
 
--- Un objet possédé. L'étape 2 (nettoyage) fera passer clean à true.
+-- Une étape d'affinage. Son rang dans Config.Refinements est le niveau qu'elle donne à l'objet.
+export type Refinement = {
+	id: string,
+	action: string, -- verbe du bouton
+	result: string, -- état obtenu
+	cost: number, -- part de la valeur propre de l'objet
+	value: number, -- multiplicateur de valeur une fois l'étape faite
+}
+
+-- "shelf" : étagère, acheté par les PNJ. "pedestal" : pilier, prix fixe pour les joueurs.
+-- "auction" : pilier, enchère entre joueurs.
+export type ListingKind = "shelf" | "pedestal" | "auction"
+
+export type Listing = {
+	kind: ListingKind,
+	slot: number,
+	price: number, -- enchère : prix de départ, puis meilleure offre
+	sellAt: number?, -- shelf : heure de vente (os.time) ; nil si trop cher pour partir
+	endsAt: number?, -- auction : fin (Workspace:GetServerTimeNow)
+	bidder: string?, -- auction : nom du meilleur enchérisseur
+}
+
+-- Un objet possédé. Un objet en vente reste ici, marqué par listing : il n'existe qu'à un seul endroit.
 export type OwnedItem = {
 	id: string,
-	clean: boolean,
+	level: number, -- 0 = sale, puis une étape d'affinage par niveau
+	listing: Listing?,
+}
+
+export type Verdict = "steal" | "fair" | "pricey" | "absurd"
+
+-- Passage d'un client PNJ dans une boutique.
+export type Visit = {
+	plot: string,
+	slot: number,
+	itemId: string,
+	level: number,
+	text: string,
+	verdict: Verdict,
+	buys: boolean,
 }
 
 export type Inventory = { [string]: OwnedItem }
@@ -36,6 +74,8 @@ export type PlayerSave = {
 	version: number,
 	coins: number,
 	cratesOpened: number,
+	itemsSold: number,
+	itemsRefined: number,
 	nextItemUid: number,
 	inventory: Inventory,
 }

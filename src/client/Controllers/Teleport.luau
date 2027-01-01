@@ -3,11 +3,11 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
+local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
 
 local C = Style.Color
@@ -64,13 +64,11 @@ end
 
 -- Renvoie false si le joueur n'a pas encore de parcelle.
 function Teleport.toShop(): boolean
-	local userId = Players.LocalPlayer.UserId
-	for _, plot in Workspace:WaitForChild("Map"):WaitForChild("Plots"):GetChildren() do
-		local arrival = plot:FindFirstChild("Arrival")
-		if plot:GetAttribute("OwnerUserId") == userId and arrival and arrival:IsA("BasePart") then
-			go(arrival.CFrame)
-			return true
-		end
+	local plot = Inventory.myPlot()
+	local arrival = plot and plot:FindFirstChild("Arrival")
+	if arrival and arrival:IsA("BasePart") then
+		go(arrival.CFrame)
+		return true
 	end
 	return false
 end

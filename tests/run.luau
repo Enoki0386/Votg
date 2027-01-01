@@ -4,6 +4,8 @@ local load = require("../scripts/load-shared")
 local Config = load("Config")
 local Items = load("Items")
 local Loot = load("Loot")
+local Pricing = load("Pricing")
+local Style = load("Style")
 local Toy = load("Toy")
 
 local function check(condition, message)
@@ -53,4 +55,41 @@ for zoneId, zone in Config.Zones do
 		print(`{zoneId} {rarity}: {string.format("%.1f", share)} %`)
 	end
 end
+-- Prix et affinage.
+check(#Style.Levels == #Config.Refinements + 1, "un nom d'état par niveau")
+for _, refinement in Config.Refinements do
+	check(Toy.Stations[refinement.id] ~= nil, `{refinement.id} : poste manquant`)
+end
+for itemId in Items do
+	for level = 0, #Config.Refinements do
+		local value = Pricing.value(itemId, level)
+		local cost = Pricing.refineCost(itemId, level)
+		check(#Toy.item(itemId, level) > 0, `{itemId} : aspect manquant`)
+		if cost then
+			check(
+				Pricing.value(itemId, level + 1) - value > cost,
+				`{itemId} : l'étape {level + 1} n'est pas rentable`
+			)
+		else
+			check(level == #Config.Refinements, `{itemId} : coût manquant`)
+		end
+		-- Plus c'est cher, plus c'est long ; au-delà de la limite, personne n'achète.
+		local previous = 0
+		for percent = 10, 150, 5 do
+			local low, high = Pricing.saleWindow(itemId, level, value * percent / 100)
+			check(low and low <= high and high >= previous, `{itemId} : délai de vente incohérent`)
+			previous = high
+		end
+		check(Pricing.saleWindow(itemId, level, value * 1.51) == nil, "trop cher : ne doit pas partir")
+		check(Pricing.verdict(itemId, level, value) == "fair", "le prix moyen est correct")
+		check(Pricing.verdict(itemId, level, value * 2) == "absurd", "le double est trop cher")
+		check(Pricing.isValidPrice(value, itemId, level), "prix moyen refusé")
+		for _, bad in { 0, -5, 0 / 0, math.huge, 1.5, value * Config.MaxPriceRatio + 1 } do
+			check(not Pricing.isValidPrice(bad, itemId, level), `prix {bad} accepté`)
+		end
+	end
+end
+check(Pricing.minBid({ price = 100 }) == 100, "première offre au prix de départ")
+check(Pricing.minBid({ price = 100, bidder = "A" }) == 105, "surenchère de 5 %")
+check(Pricing.minBid({ price = 3, bidder = "A" }) == 4, "surenchère d'au moins 1")
 print("Tests OK")

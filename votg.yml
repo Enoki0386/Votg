@@ -42,6 +42,8 @@ globals:
     any: true
   task.spawn:
     any: true
+  task.defer:
+    any: true
   task.delay:
     any: true
   task.wait:
@@ -59,4 +61,8 @@ globals:
   NumberSequence.new:
     any: true
   NumberSequenceKeypoint.new:
+    any: true
+  Vector3.zAxis:
+    any: true
+  math.random:
     any: true

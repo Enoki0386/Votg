@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
+local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
 local Teleport = require(script.Parent.Teleport)
 
@@ -112,7 +114,7 @@ function Hud.start(): (ScreenGui, Frame)
 	local player = Players.LocalPlayer
 	local gui = Ui.screen("VotgHud", 0)
 
-	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 420))
+	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 490))
 	column.AnchorPoint = Vector2.new(0, 0.5)
 	column.Position = UDim2.new(0, 26, 0.5, 8)
 	Ui.autoScale(column)
@@ -121,6 +123,13 @@ function Hud.start(): (ScreenGui, Frame)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = column
+
+	local setCoins = addStat(column, "Coins", Toy.coin(), 0)
+	local function refreshCoins()
+		setCoins(Format.number(Inventory.coins()))
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
+	refreshCoins()
 
 	local setCrates = addStat(column, "Crates", Toy.crate(), 1)
 	local function refreshCrates()

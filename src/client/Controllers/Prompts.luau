@@ -30,10 +30,10 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	gui.AlwaysOnTop = true
 	gui.Active = true
 	gui.ResetOnSpawn = false
-	gui.Size = UDim2.fromOffset(240, 110)
+	gui.Size = UDim2.fromOffset(320, 110)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local row = Ui.frame(gui, "Row", UDim2.fromOffset(keyWidth + 90, 52))
+	local row = Ui.frame(gui, "Row", UDim2.fromOffset(keyWidth + 26 + #prompt.ActionText * 17, 52))
 	row.AnchorPoint = Vector2.new(0.5, 0.5)
 	row.Position = UDim2.fromScale(0.5, 0.5)
 	local target = Ui.autoScale(row)

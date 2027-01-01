@@ -52,6 +52,14 @@ Style.Color = {
 	wall = rgb(255, 246, 226),
 }
 
+-- États d'un objet, par niveau d'affinage + 1.
+Style.Levels = {
+	{ name = "Dirty", color = Style.Color.woodDark },
+	{ name = "Clean", color = Style.Color.blue },
+	{ name = "Polished", color = Style.Color.purple },
+	{ name = "Restored", color = Style.Color.goldDark },
+}
+
 -- Une couleur par boutique, dans l'ordre des parcelles : { claire, foncée }.
 Style.Shops = {
 	{ Style.Color.red, Style.Color.redDark },

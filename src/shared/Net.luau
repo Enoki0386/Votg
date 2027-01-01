@@ -7,8 +7,27 @@ export type RemoteName =
 	| "CrateOpened" -- serveur -> client : { string } (ids d'objets)
 	| "CrateHit" -- serveur -> client : position, dégâts
 	| "Notify" -- serveur -> client : string
+	| "ShopVisit" -- serveur -> client : Types.Visit
+	| "OfflineSales" -- serveur -> client : nombre d'objets, pièces gagnées
+	| "RefineItem" -- client -> serveur : uid
+	| "ListItem" -- client -> serveur : uid, Types.ListingKind, prix
+	| "UnlistItem" -- client -> serveur : uid
+	| "BuyItem" -- client -> serveur : id du vendeur, uid, prix affiché
+	| "BidItem" -- client -> serveur : id du vendeur, uid, offre
 
-local NAMES: { RemoteName } = { "InventoryChanged", "CrateOpened", "CrateHit", "Notify" }
+local NAMES: { RemoteName } = {
+	"InventoryChanged",
+	"CrateOpened",
+	"CrateHit",
+	"Notify",
+	"ShopVisit",
+	"OfflineSales",
+	"RefineItem",
+	"ListItem",
+	"UnlistItem",
+	"BuyItem",
+	"BidItem",
+}
 local FOLDER_NAME = "Remotes"
 
 local Net = {}

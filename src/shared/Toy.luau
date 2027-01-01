@@ -15,6 +15,7 @@ export type Piece = {
 	color: Color3,
 	material: Enum.Material?,
 	transparency: number?,
+	reflectance: number?,
 }
 
 local Toy = {}
@@ -444,6 +445,131 @@ end
 
 Toy.Items = items
 
+-- Aspect d'un objet selon son niveau d'affinage : terne et brun, normal, brillant, puis éclatant.
+function Toy.item(itemId: string, level: number): { Piece }
+	local pieces = items[itemId]()
+	for _, piece in pieces do
+		if level == 0 then
+			piece.color = piece.color:Lerp(rgb(112, 84, 62), 0.5)
+			piece.material = nil
+		elseif level >= 2 then
+			piece.reflectance = if level == 2 then 0.12 else 0.2
+			if level >= 3 then
+				piece.color = piece.color:Lerp(C.goldLight, 0.18)
+			end
+		end
+	end
+	return pieces
+end
+
+function Toy.coin(): { Piece }
+	return {
+		cyl("Z", 4, 0.7, 0, 2, 0, C.goldDark),
+		cyl("Z", 3.3, 0.8, 0, 2, 0, C.gold),
+		cyl("Z", 2.5, 0.9, 0, 2, 0, C.goldLight),
+		ball(0.9, 0.9, 0.5, 0, 1.45, -0.4, C.goldDark),
+		ball(0.9, 0.9, 0.5, -0.55, 2.4, -0.4, C.goldDark),
+		ball(0.9, 0.9, 0.5, 0.55, 2.4, -0.4, C.goldDark),
+	}
+end
+
+function Toy.tablet(): { Piece }
+	return join(rounded("Z", 4.6, 3.4, 0.4, 0.5, 0, 1.7, 0, C.ink), {
+		box(3.8, 2.6, 0.2, 0, 1.7, -0.15, C.blue),
+		neon(box(1.5, 0.45, 0.2, -0.9, 2.5, -0.22, C.goldLight)),
+		box(1, 1, 0.2, -1.2, 1.3, -0.22, C.white),
+		box(1, 1, 0.2, 0, 1.3, -0.22, C.pink),
+		box(1, 1, 0.2, 1.2, 1.3, -0.22, C.green),
+	})
+end
+
+-- Postes d'affinage, un par étape de Config.Refinements. Environ 6 studs de large.
+local stations: { [string]: () -> { Piece } } = {}
+
+function stations.wash()
+	return join(
+		rounded("Y", 6.4, 2.6, 3.8, 1, 0, 1.6, 0, C.blue),
+		rounded("Y", 6.8, 0.6, 4.2, 1.1, 0, 3, 0, C.white),
+		{
+			box(5, 0.3, 2.6, 0, 3.25, 0, C.blueLight),
+			cyl("Y", 0.5, 2.6, 0, 4.4, 1.5, C.metal),
+			cyl("Z", 0.5, 1.6, 0, 5.6, 0.9, C.metal),
+			cyl("Y", 0.6, 0.6, 0, 5.3, 0.2, C.metal),
+			cyl("Y", 0.3, 1.8, 0, 4.2, 0.2, C.blueLight),
+			ball(1.1, 1.1, 1.1, -1.6, 3.5, -0.3, C.white),
+			ball(0.8, 0.8, 0.8, -0.9, 3.5, 0.5, C.white),
+			ball(0.9, 0.9, 0.9, 1.5, 3.5, 0.3, C.white),
+			ball(0.6, 0.6, 0.6, 2, 3.5, -0.5, C.white),
+		}
+	)
+end
+
+function stations.polish()
+	return join(rounded("Y", 6.6, 0.7, 3.8, 0.8, 0, 3, 0, C.woodLight), {
+		box(5.4, 2.6, 2.8, 0, 1.4, 0, C.purple),
+		box(1.6, 1.4, 1.6, 0, 4, 0.2, C.purpleDark),
+		cyl("X", 0.5, 4.6, 0, 4.5, 0.2, C.metal),
+		cyl("X", 2.6, 0.8, -2, 4.7, 0.2, C.white),
+		cyl("X", 1, 0.9, -2, 4.7, 0.2, C.gold),
+		cyl("X", 2.6, 0.8, 2, 4.7, 0.2, C.pink),
+		cyl("X", 1, 0.9, 2, 4.7, 0.2, C.gold),
+	})
+end
+
+function stations.restore()
+	return join(rounded("Y", 6.6, 0.7, 3.8, 0.8, 0, 3, 0, C.woodLight), {
+		box(5.4, 2.6, 2.8, 0, 1.4, 0, C.orangeDark),
+		cyl("Y", 1.2, 1.3, -2.2, 4, 0.5, C.gold),
+		cyl("Y", 1.2, 1.3, -0.9, 4, 0.8, C.red),
+		cyl("Y", 0.9, 0.2, -2.2, 4.7, 0.5, C.goldLight),
+		box(0.4, 0.4, 2.2, 0.8, 3.6, -0.2, C.woodDark),
+		box(1.5, 0.8, 0.7, 0.8, 3.8, 0.9, C.metal),
+		cyl("Y", 1.4, 0.3, 2.3, 3.5, 0.5, C.ink),
+		cyl("Y", 0.3, 1.6, 2.3, 4.2, 0.5, C.ink),
+		neon(ball(1.2, 1, 1.2, 2.1, 5.2, 0.2, C.goldLight)),
+	})
+end
+
+Toy.Stations = stations
+
+local CUSTOMER_COLORS = {
+	{ C.red, C.blueDark, C.gold },
+	{ C.teal, C.purpleDark, C.pink },
+	{ C.orange, C.tealDark, C.green },
+	{ C.pink, C.ink, C.blue },
+	{ C.green, C.woodDark, C.red },
+	{ C.purple, C.stoneDark, C.orange },
+}
+local SKINS = { rgb(255, 214, 170), rgb(226, 168, 120), rgb(160, 104, 72), rgb(110, 72, 54) }
+
+-- Client PNJ, façon figurine. Même graine, même client.
+function Toy.customer(seed: number): { Piece }
+	local colors = CUSTOMER_COLORS[seed % #CUSTOMER_COLORS + 1]
+	local skin = SKINS[seed % #SKINS + 1]
+	local pieces = {
+		box(0.95, 1.8, 1, -0.55, 0.9, 0, colors[2]),
+		box(0.95, 1.8, 1, 0.55, 0.9, 0, colors[2]),
+		box(2.3, 2.1, 1.3, 0, 2.8, 0, colors[1]),
+		box(0.7, 1.9, 0.9, -1.5, 2.8, 0, skin),
+		box(0.7, 1.9, 0.9, 1.5, 2.8, 0, skin),
+		ball(2.1, 2.1, 2.1, 0, 4.8, 0, skin),
+		ball(0.35, 0.5, 0.2, -0.4, 4.95, -0.98, C.ink),
+		ball(0.35, 0.5, 0.2, 0.4, 4.95, -0.98, C.ink),
+		ball(0.6, 0.2, 0.2, 0, 4.4, -0.98, C.ink),
+	}
+	if seed % 3 == 0 then
+		table.insert(pieces, cyl("Y", 2.9, 0.25, 0, 5.5, 0, colors[3]))
+		table.insert(pieces, cyl("Y", 1.9, 1.1, 0, 6, 0, colors[3]))
+	elseif seed % 3 == 1 then
+		table.insert(pieces, ball(2.3, 1.5, 2.3, 0, 5.4, 0.2, colors[3]))
+		table.insert(pieces, box(1.6, 0.2, 1.1, 0, 5.35, -1.2, colors[3]))
+	else
+		table.insert(pieces, ball(2.4, 1.7, 2.3, 0, 5.3, 0.3, C.woodDark))
+		table.insert(pieces, ball(1.1, 1.1, 1.1, 0, 6.3, 0.5, C.woodDark))
+	end
+	return pieces
+end
+
 -- Décor
 function Toy.tree(dark: Color3, light: Color3): { Piece }
 	return {
@@ -568,6 +694,7 @@ function Toy.build(
 		part.Color = piece.color
 		part.Material = piece.material or Enum.Material.SmoothPlastic
 		part.Transparency = piece.transparency or 0
+		part.Reflectance = piece.reflectance or 0
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.CanCollide = collide == true

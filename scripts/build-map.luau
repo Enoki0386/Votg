@@ -16,9 +16,9 @@ local C = Style.Color
 
 local AVENUE_HALF_WIDTH = 16
 local PLOT_GAP = 12
-local FIRST_PLOT_Z = 60
-local GROUND_SIZE = Vector3.new(216, 4, 510)
-local GROUND_CENTER = Vector3.new(0, -2, 47)
+local FIRST_PLOT_Z = 70
+local GROUND_SIZE = Vector3.new(252, 4, 594)
+local GROUND_CENTER = Vector3.new(0, -2, 89)
 local TILE = 18
 local PLAZA_DIAMETER = 60
 
@@ -188,27 +188,27 @@ local function buildGround(parent)
 				{ Toy.ball(width, height, width, 0, 0, 0, color) },
 				at(side * (halfX + 6), -1, z, 0)
 			)
-			addTree(decor, side * random(76, 88), z + random(-8, 8), random(0.9, 1.35))
+			addTree(decor, side * random(94, 106), z + random(-8, 8), random(0.9, 1.35))
 			if random(0, 1) > 0.4 then
-				addTree(decor, side * random(92, 100), z + random(6, 16), random(1.1, 1.5))
+				addTree(decor, side * random(110, 118), z + random(6, 16), random(1.1, 1.5))
 			end
 			if random(0, 1) > 0.35 then
 				detail(
 					decor,
 					"Bush",
 					Toy.bush(greens[3]),
-					at(side * random(70, 76), 0, z, random(0, 360)),
+					at(side * random(88, 94), 0, z, random(0, 360)),
 					1.3
 				)
 			end
 			if random(0, 1) > 0.6 then
-				detail(decor, "Rock", Toy.rock(), at(side * random(70, 84), 0, z + 10, random(0, 360)), 1.2)
+				detail(decor, "Rock", Toy.rock(), at(side * random(88, 102), 0, z + 10, random(0, 360)), 1.2)
 			end
-			addFlowers(decor, side * random(70, 90), z + 14, 4, 5)
+			addFlowers(decor, side * random(88, 108), z + 14, 4, 5)
 		end
 		z += 27
 	end
-	for x = -100, 100, 32 do
+	for x = -116, 116, 32 do
 		local color = greens[math.floor(random(1, 3.999))]
 		local size = random(38, 54)
 		detail(
@@ -369,7 +369,7 @@ local function buildPlot(parent, index, origin)
 		return Toy.build(decor, pieces, origin * (cframe or CFrame.new()), scale, collide)
 	end
 
-	-- Repère local : -Z = avenue, +Z = fond. Boutique : X -20..20, Z -6..20.
+	-- Repère local : -Z = avenue, +Z = fond. Boutique : X -27..27, Z -10..28.
 	-- Terrain arrondi, liseré à la couleur de la boutique.
 	decorate(Toy.rounded("Y", size + 1, 0.7, size + 1, 5, 0, 0.1, 0, dark), nil, 1, true)
 	decorate(Toy.rounded("Y", size - 1, 0.8, size - 1, 4.4, 0, 0.15, 0, C.path), nil, 1, true)
@@ -377,28 +377,31 @@ local function buildPlot(parent, index, origin)
 	floor.CastShadow = false
 	-- Parterres devant les vitrines.
 	for _, side in { -1, 1 } do
-		decorate(Toy.rounded("Y", 13, 0.9, 11, 2, side * 15, 0.25, -14.5, C.curb), nil, 1, true)
-		decorate(Toy.rounded("Y", 12, 1, 10, 1.8, side * 15, 0.28, -14.5, C.grass), nil, 1, true)
-		detail(decor, "Bush", Toy.bush(C.greenDark), origin * at(side * 15, 0.7, -11.6, 0), 0.95)
-		for flower = 1, 5 do
+		decorate(Toy.rounded("Y", 19, 0.9, 12, 2, side * 18.5, 0.25, -21.5, C.curb), nil, 1, true)
+		decorate(Toy.rounded("Y", 18, 1, 11, 1.8, side * 18.5, 0.28, -21.5, C.grass), nil, 1, true)
+		for _, x in { 14, 23 } do
+			detail(decor, "Bush", Toy.bush(C.greenDark), origin * at(side * x, 0.7, -18.2, 0), 0.95)
+		end
+		for flower = 1, 7 do
 			local color = if flower % 2 == 0 then C.white else main
-			local cframe = origin * at(side * 15 + (flower - 3) * 2.2, 0.75, -15.6 - (flower % 2) * 1.6, 0)
+			local cframe = origin * at(side * 18.5 + (flower - 4) * 2.3, 0.75, -22.6 - (flower % 2) * 1.6, 0)
 			detail(decor, "Flower", Toy.flower(color), cframe, 0.9)
 		end
-		decorate(Toy.lamp(main), CFrame.new(side * 21, 0.5, -21), 0.85, true)
+		decorate(Toy.lamp(main), CFrame.new(side * 28.5, 0.5, -29), 0.85, true)
 	end
 
 	-- Sol de boutique en damier.
-	add("ShopFloor", Vector3.new(40, 0.3, 26), Vector3.new(0, 0.65, 7), C.white)
-	local square = 40 / 8
-	for column = 0, 7 do
-		for row = 0, 4 do
+	add("ShopFloor", Vector3.new(54, 0.3, 38), Vector3.new(0, 0.65, 9), C.white)
+	local columns, rows = 9, 6
+	local tileX, tileZ = 54 / columns, 38 / rows
+	for column = 0, columns - 1 do
+		for row = 0, rows - 1 do
 			if (column + row) % 2 == 0 then
 				local tile = addPart(
 					decor,
 					"FloorTile",
-					Vector3.new(square, 0.1, 5.2),
-					origin * CFrame.new(-20 + (column + 0.5) * square, 0.78, -6 + (row + 0.5) * 5.2),
+					Vector3.new(tileX, 0.1, tileZ),
+					origin * CFrame.new(-27 + (column + 0.5) * tileX, 0.78, -10 + (row + 0.5) * tileZ),
 					main:Lerp(C.white, 0.72)
 				)
 				tile.CastShadow = false
@@ -418,25 +421,25 @@ local function buildPlot(parent, index, origin)
 			Toy.box(cornice.X + 0.4, 0.6, cornice.Z + 0.4, position.X, 14.7, position.Z, C.white),
 		})
 	end
-	wall("BackWall", Vector3.new(40, 13, 1), Vector3.new(0, 6.9, 19.5))
-	wall("LeftWall", Vector3.new(1, 13, 25), Vector3.new(-19.5, 6.9, 6.5))
+	wall("BackWall", Vector3.new(54, 13, 1), Vector3.new(0, 6.9, 27.5))
+	wall("LeftWall", Vector3.new(1, 13, 37), Vector3.new(-26.5, 6.9, 8.5))
 	-- Murs extérieurs : un médaillon doré entre deux fenêtres.
 	for _, side in { -1, 1 } do
-		local x = side * 20.1
+		local x = side * 27.1
 		decorate({
-			Toy.cyl("X", 6.6, 0.3, x, 8.6, 7, C.ink),
-			Toy.cyl("X", 5.8, 0.5, x, 8.6, 7, C.gold),
-			Toy.cyl("X", 4.4, 0.6, x, 8.6, 7, C.goldDark),
-			Toy.cyl("X", 4, 0.7, x, 8.6, 7, C.goldLight),
-			Toy.box(0.3, 5, 5.6, x, 8.6, 0, C.white),
-			Toy.box(0.5, 4, 4.6, x, 8.6, 0, C.blueLight),
-			Toy.box(0.3, 5, 5.6, x, 8.6, 14, C.white),
-			Toy.box(0.5, 4, 4.6, x, 8.6, 14, C.blueLight),
+			Toy.cyl("X", 6.6, 0.3, x, 8.6, 9, C.ink),
+			Toy.cyl("X", 5.8, 0.5, x, 8.6, 9, C.gold),
+			Toy.cyl("X", 4.4, 0.6, x, 8.6, 9, C.goldDark),
+			Toy.cyl("X", 4, 0.7, x, 8.6, 9, C.goldLight),
+			Toy.box(0.3, 5, 5.6, x, 8.6, -1, C.white),
+			Toy.box(0.5, 4, 4.6, x, 8.6, -1, C.blueLight),
+			Toy.box(0.3, 5, 5.6, x, 8.6, 19, C.white),
+			Toy.box(0.5, 4, 4.6, x, 8.6, 19, C.blueLight),
 		})
 	end
-	wall("RightWall", Vector3.new(1, 13, 25), Vector3.new(19.5, 6.9, 6.5))
-	for _, x in { -19.5, 19.5 } do
-		for _, z in { -5.5, 19.5 } do
+	wall("RightWall", Vector3.new(1, 13, 37), Vector3.new(26.5, 6.9, 8.5))
+	for _, x in { -26.5, 26.5 } do
+		for _, z in { -9.5, 27.5 } do
 			decorate({
 				Toy.cyl("Y", 2.4, 14.6, x, 7.5, z, C.white),
 				Toy.cyl("Y", 2.8, 1, x, 1, z, dark),
@@ -448,71 +451,96 @@ local function buildPlot(parent, index, origin)
 
 	-- Façade : deux vitrines encadrées et une entrée de 10 studs au milieu.
 	for _, side in { -1, 1 } do
-		add("WindowBase", Vector3.new(14, 2.4, 1.2), Vector3.new(side * 12, 1.7, -5.5), main)
+		local x = side * 15.5
+		add("WindowBase", Vector3.new(21, 2.4, 1.2), Vector3.new(x, 1.7, -9.5), main)
 		decorate({
-			Toy.box(14.4, 0.6, 1.9, side * 12, 3.1, -5.5, C.white),
-			Toy.box(14, 0.7, 1.2, side * 12, 9.4, -5.5, C.white),
-			Toy.box(0.7, 6.4, 1.2, side * 5.4, 6.2, -5.5, C.white),
-			Toy.box(0.5, 6.4, 0.7, side * 12, 6.2, -5.5, C.white),
+			Toy.box(21.4, 0.6, 1.9, x, 3.1, -9.5, C.white),
+			Toy.box(21, 0.7, 1.2, x, 9.4, -9.5, C.white),
+			Toy.box(0.7, 6.4, 1.2, side * 5.4, 6.2, -9.5, C.white),
+			Toy.box(0.5, 6.4, 0.7, x, 6.2, -9.5, C.white),
 		})
-		local glass = add("Window", Vector3.new(14, 6.4, 0.3), Vector3.new(side * 12, 6.2, -5.5), C.blueLight)
+		local glass = add("Window", Vector3.new(21, 6.4, 0.3), Vector3.new(x, 6.2, -9.5), C.blueLight)
 		glass.Transparency = 0.72
 		glass.CastShadow = false
 	end
 	-- Solides : la caméra passe ainsi devant au lieu de rester cachée derrière.
-	decorate(awning(41, 10.5, -8.4, main), nil, 1, true)
+	decorate(awning(55, 10.5, -12.4, main), nil, 1, true)
 
 	-- Enseigne arrondie, puis l'emblème.
-	decorate(Toy.rounded("Z", 36, 6.4, 1.6, 2.2, 0, 14.2, -5.8, C.ink), nil, 1, true)
-	decorate(Toy.rounded("Z", 35, 5.4, 2, 1.9, 0, 14.2, -5.8, main))
-	local sign = add("Sign", Vector3.new(33, 4.6, 0.2), Vector3.new(0, 14.2, -6.85), main)
+	decorate(Toy.rounded("Z", 44, 6.4, 1.6, 2.2, 0, 14.2, -9.8, C.ink), nil, 1, true)
+	decorate(Toy.rounded("Z", 43, 5.4, 2, 1.9, 0, 14.2, -9.8, main))
+	local sign = add("Sign", Vector3.new(41, 4.6, 0.2), Vector3.new(0, 14.2, -10.85), main)
 	sign.CastShadow = false
 	addText(sign, "For Rent")
-	decorate(Toy.emblem(), CFrame.new(0, 17.2, -5.8), 1.15)
+	decorate(Toy.emblem(), CFrame.new(0, 17.2, -9.8), 1.15)
 
-	-- Comptoir arrondi et caisse enregistreuse.
-	add("Counter", Vector3.new(12, 3.2, 2.6), Vector3.new(0, 2.4, 11.5), main)
-	decorate(Toy.rounded("Y", 14, 3.2, 3.4, 1.4, 0, 2.4, 11.5, main), nil, 1, true)
-	decorate(Toy.rounded("Y", 15, 0.6, 4.2, 1.6, 0, 4.2, 11.5, C.woodLight), nil, 1, true)
-	decorate(Toy.rounded("Y", 14.4, 0.6, 3.8, 1.5, 0, 1, 11.5, dark))
+	-- Repère invisible : les scripts y posent objets et invites.
+	local function anchor(name, partSize, cframe)
+		local part = addPart(model, name, partSize, origin * cframe, C.white)
+		part.Transparency = 1
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		return part
+	end
+
+	-- Comptoir, caisse enregistreuse, et tablette tournée vers le vendeur.
+	add("Counter", Vector3.new(16, 3.2, 2.6), Vector3.new(0, 2.4, 15), main)
+	decorate(Toy.rounded("Y", 18, 3.2, 3.4, 1.4, 0, 2.4, 15, main), nil, 1, true)
+	decorate(Toy.rounded("Y", 19, 0.6, 4.2, 1.6, 0, 4.2, 15, C.woodLight), nil, 1, true)
+	decorate(Toy.rounded("Y", 18.4, 0.6, 3.8, 1.5, 0, 1, 15, dark))
 	decorate({
-		Toy.box(2.6, 1, 2.2, 4, 5, 11.5, C.ink),
-		Toy.box(2.2, 1.1, 1, 4, 5.9, 12, C.ink, -20),
-		Toy.neon(Toy.box(1.7, 0.6, 0.2, 4, 6.05, 11.4, C.green, -20)),
-		Toy.cyl("Y", 1, 0.2, -4, 4.6, 11, C.gold),
-		Toy.cyl("Y", 1, 0.2, -3.9, 4.8, 11.1, C.goldLight),
-		Toy.cyl("Y", 1, 0.2, -2.9, 4.6, 11.4, C.gold),
+		Toy.box(2.6, 1, 2.2, 6, 5, 15, C.ink),
+		Toy.box(2.2, 1.1, 1, 6, 5.9, 14.5, C.ink, 20),
+		Toy.neon(Toy.box(1.7, 0.6, 0.2, 6, 6.05, 15.1, C.green, 20)),
+		Toy.cyl("Y", 1, 0.2, -6, 4.6, 14.5, C.gold),
+		Toy.cyl("Y", 1, 0.2, -5.9, 4.8, 14.6, C.goldLight),
+		Toy.cyl("Y", 1, 0.2, -4.9, 4.6, 14.9, C.gold),
+		Toy.box(1.6, 0.4, 1.4, 0, 4.7, 14.9, C.ink),
 	})
+	decorate(
+		Toy.tablet(),
+		CFrame.new(0, 4.7, 15.2) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.rad(25), 0, 0),
+		0.85
+	)
+	anchor("Tablet", Vector3.new(1, 1, 1), CFrame.new(0, 5.8, 17))
 
-	-- Étagères du fond garnies.
-	for _, y in { 6.4, 9.6 } do
+	-- Étagères du fond : 2 rangées de 4 places, remplies par les objets en vente.
+	for row, y in { 8.9, 4.7 } do
 		decorate({
-			Toy.box(26, 0.5, 2.2, 0, y, 17.9, C.woodLight),
-			Toy.box(0.5, 1.2, 1.6, -11, y - 0.7, 18.2, C.woodDark),
-			Toy.box(0.5, 1.2, 1.6, 11, y - 0.7, 18.2, C.woodDark),
+			Toy.box(27, 0.5, 3, 0, y, 25.5, C.woodLight),
+			Toy.box(27.4, 0.9, 0.3, 0, y, 23.9, C.woodDark),
+			Toy.box(0.5, 1.2, 2.4, -12, y - 0.7, 25.8, C.woodDark),
+			Toy.box(0.5, 1.2, 2.4, 12, y - 0.7, 25.8, C.woodDark),
 		})
-	end
-	local function stock(x, y, color, kind)
-		decorate({
-			if kind == 1
-				then Toy.box(1.8, 1.8, 1.4, x, y + 1.15, 17.9, color)
-				elseif kind == 2 then Toy.cyl("Y", 1.4, 2, x, y + 1.25, 17.9, color)
-				else Toy.ball(1.7, 1.7, 1.5, x, y + 1.05, 17.9, color),
-		})
-	end
-	local stockColors = { C.gold, C.blue, C.pink, C.teal, C.purple, C.orange }
-	for position = 1, 8 do
-		local x = (position - 4.5) * 3
-		stock(x, 6.4, stockColors[(position + index) % 6 + 1], position % 3)
-		stock(x, 9.6, stockColors[(position * 2 + index) % 6 + 1], (position + 1) % 3)
+		local perRow = Config.ShelvesPerPlot / 2
+		for column = 1, perRow do
+			local slot = (row - 1) * perRow + column
+			local x = ((perRow + 1) / 2 - column) * 6.4
+			local shelf = anchor(`Shelf{slot}`, Vector3.new(1, 0.5, 1), CFrame.new(x, y, 25.3))
+			shelf:SetAttribute("Slot", slot)
+		end
 	end
 
-	-- Emplacements d'exposition, derrière les vitrines (utilisés à l'étape 2).
+	-- Atelier, le long du mur de gauche : un poste par étape d'affinage, tourné vers la boutique.
+	for step, refinement in Config.Refinements do
+		local station = CFrame.new(-23.6, 0.8, 6 + (step - 1) * 8.5) * CFrame.Angles(0, -math.pi / 2, 0)
+		decorate(Toy.Stations[refinement.id](), station, 1, true)
+		anchor(`Station{step}`, Vector3.new(1, 1, 1), station * CFrame.new(0, 5, -1))
+		decorate(Toy.rounded("Z", 7, 2.4, 0.4, 0.8, 0, 9.4, 2.2, dark), station)
+		local board =
+			anchor(`StationSign{step}`, Vector3.new(6.6, 2, 0.2), station * CFrame.new(0, 9.4, 1.95))
+		board.Transparency = 0
+		board.Color = dark
+		addText(board, string.upper(refinement.action))
+	end
+
+	-- Piliers derrière les vitrines : objets proposés aux autres joueurs, visibles depuis la rue.
 	for slot = 1, Config.PedestalsPerPlot do
 		local side = if slot % 2 == 1 then -1 else 1
-		local depth = math.ceil(slot / 2) - 1
-		local x, z = side * 12, -1 + depth * 7
-		local pedestal = add(`Pedestal{slot}`, Vector3.new(3.4, 2.4, 3.4), Vector3.new(x, 2, z), C.white)
+		local x, z = side * (if slot <= 2 then 10.5 else 20), -4
+		local pedestal = add(`Pedestal{slot}`, Vector3.new(3.4, 2.4, 3.4), Vector3.new(x, 2.2, z), C.white)
 		pedestal:SetAttribute("Slot", slot)
 		pedestal.Transparency = 1
 		decorate({
@@ -524,7 +552,7 @@ local function buildPlot(parent, index, origin)
 	end
 
 	-- Dalle à toucher pour prendre la parcelle. ClaimDecor disparaît avec elle.
-	local claim = add("ClaimPad", Vector3.new(10, 0.6, 10), Vector3.new(0, 1, -15), C.green)
+	local claim = add("ClaimPad", Vector3.new(10, 0.6, 10), Vector3.new(0, 1, -21), C.green)
 	claim.CanCollide = false
 	claim.Transparency = 1
 	local claimDecor = create("Folder", model, { Name = "ClaimDecor" })
@@ -532,7 +560,7 @@ local function buildPlot(parent, index, origin)
 		Toy.cyl("Y", 11, 0.5, 0, 0.6, 0, C.white),
 		Toy.cyl("Y", 9.8, 0.6, 0, 0.65, 0, C.greenDark),
 		Toy.neon(Toy.cyl("Y", 8.2, 0.7, 0, 0.7, 0, C.green)),
-	}, origin * CFrame.new(0, 0, -15))
+	}, origin * CFrame.new(0, 0, -21))
 	local billboard = create("BillboardGui", claim, {
 		Name = "Billboard",
 		Size = UDim2.fromScale(12, 3.4),
@@ -554,7 +582,7 @@ local function buildPlot(parent, index, origin)
 		model,
 		"Arrival",
 		Vector3.new(1, 1, 1),
-		origin * CFrame.new(0, 4, -15) * CFrame.Angles(0, math.pi, 0),
+		origin * CFrame.new(0, 4, -21) * CFrame.Angles(0, math.pi, 0),
 		C.green
 	)
 	arrival.Transparency = 1
@@ -579,9 +607,9 @@ local function buildPlots(parent)
 		buildPlot(folder, index, CFrame.lookAt(position, position - Vector3.new(side, 0, 0)))
 		-- Entre deux boutiques : un arbre et des fleurs.
 		local gapZ = position.Z + step / 2
-		addTree(street, side * 30, gapZ, 0.85)
-		addTree(street, side * 54, gapZ, 1)
-		addFlowers(street, side * 42, gapZ, 5, 3)
+		addTree(street, side * 32, gapZ, 0.85)
+		addTree(street, side * 64, gapZ, 1)
+		addFlowers(street, side * 48, gapZ, 5, 3)
 	end
 
 	-- Fin de l'avenue : l'emblème géant.

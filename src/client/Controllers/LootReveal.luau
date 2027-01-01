@@ -51,7 +51,7 @@ function LootReveal.start(gui: ScreenGui)
 				if rarity.order >= Config.Rarities.Rare.order then
 					Ui.rays(holder, rarity.color, 300)
 				end
-				ItemCard.new(holder, itemId, true)
+				ItemCard.new(holder, { id = itemId, level = 0 })
 				Ui.pop(scale, 1)
 				task.wait(STAGGER_SECONDS)
 				if current ~= mine then

@@ -18,6 +18,7 @@ export type Plate = { base: Frame, face: Frame }
 local Ui = {}
 
 Ui.Pop = POP
+Ui.WellColor = Color3.fromRGB(18, 74, 168) -- fond creusé d'un panneau
 
 function Ui.corner(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -67,7 +68,10 @@ function Ui.autoScale(target: GuiObject): UIScale
 	end
 	local camera = Workspace.CurrentCamera
 	if camera then
-		camera:GetPropertyChangedSignal("ViewportSize"):Connect(refresh)
+		local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(refresh)
+		target.Destroying:Once(function()
+			connection:Disconnect()
+		end)
 	end
 	refresh()
 	scale.Parent = target
@@ -151,6 +155,73 @@ function Ui.clickable(plate: Plate, onActivated: () -> ())
 	button.Activated:Connect(function()
 		onActivated()
 	end)
+end
+
+export type Button = {
+	base: Frame,
+	set: (text: string, enabled: boolean) -> (),
+}
+
+-- Bouton à texte. Désactivé, il devient gris et ne répond plus.
+function Ui.button(
+	parent: Instance,
+	text: string,
+	size: UDim2,
+	colors: { Color3 },
+	textSize: number,
+	onActivated: () -> ()
+): Button
+	local plate = Ui.plate(parent, text, size, colors[1], colors[2], 16)
+	local label = Ui.text(plate.face, text, textSize, C.white, 3)
+	label.ZIndex = 2
+	local active = true
+	Ui.clickable(plate, function()
+		if active then
+			onActivated()
+		end
+	end)
+	return {
+		base = plate.base,
+		set = function(newText, enabled)
+			label.Text = newText
+			active = enabled
+			plate.face.BackgroundColor3 = if enabled then colors[1] else C.stone
+			plate.base.BackgroundColor3 = if enabled then colors[2] else C.stoneDark
+		end,
+	}
+end
+
+-- Liste défilante en grille, dans un fond creusé.
+function Ui.grid(parent: Instance, cell: Vector2): ScrollingFrame
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Position = UDim2.fromOffset(8, 8)
+	scroll.Size = UDim2.new(1, -16, 1, -16)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 12
+	scroll.ScrollBarImageColor3 = C.gold
+	scroll.CanvasSize = UDim2.new()
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.Parent = parent
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(cell.X, cell.Y)
+	grid.CellPadding = UDim2.fromOffset(10, 14)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = scroll
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 10)
+	padding.Parent = scroll
+	return scroll
+end
+
+function Ui.clear(parent: Instance)
+	for _, child in parent:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
 end
 
 -- Icône 3D d'un modèle jouet, cadrée automatiquement.
