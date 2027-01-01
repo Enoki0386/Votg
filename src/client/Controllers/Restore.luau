@@ -342,6 +342,10 @@ function Restore.start(gui: ScreenGui)
 	end
 
 	local function rub(position: Vector2, distance: number)
+		-- Étape finie pendant le geste : rien à frotter tant que la suivante n'a pas commencé.
+		if #spots == 0 then
+			return
+		end
 		local brush, emitter = tool, bubbles
 		local hit, normal = pointAt(position)
 		if not hit or not normal then
@@ -350,7 +354,7 @@ function Restore.start(gui: ScreenGui)
 			end
 			return
 		end
-		if brush and #spots > 0 then
+		if brush then
 			local side = if math.abs(normal.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis
 			brush:PivotTo(
 				CFrame.lookAt(hit + normal * 0.1, hit + normal, side) * CFrame.Angles(-math.pi / 2, 0, 0)
