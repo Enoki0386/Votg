@@ -47,7 +47,7 @@ local function addCard(parent: Instance, entry: Entry, layoutOrder: number)
 	local rarityLabel = Ui.label(card, rarity.name, 13, rarity.color)
 	rarityLabel.Position = UDim2.fromOffset(6, 48)
 	rarityLabel.Size = UDim2.new(1, -12, 0, 18)
-	local state = Ui.label(card, if entry.item.clean then "Propre" else "Sale", 13, Ui.Colors.muted)
+	local state = Ui.label(card, if entry.item.clean then "Clean" else "Dirty", 13, Ui.Colors.muted)
 	state.Position = UDim2.fromOffset(6, 68)
 	state.Size = UDim2.new(1, -12, 0, 18)
 end
@@ -65,12 +65,11 @@ function InventoryUI.start(gui: ScreenGui)
 	limit.MaxSize = Vector2.new(560, 440)
 	limit.Parent = panel
 
-	local title = Ui.label(panel, "Inventaire", 22, Ui.Colors.text)
+	local title = Ui.label(panel, "Inventory", 22, Ui.Colors.text)
 	title.Size = UDim2.new(1, -56, 0, 40)
 	title.TextXAlignment = Enum.TextXAlignment.Left
 
-	local empty =
-		Ui.label(panel, "Ouvre des caisses dans le garage pour trouver des objets.", 16, Ui.Colors.muted)
+	local empty = Ui.label(panel, "Break crates in the Abandoned Garage to find items.", 16, Ui.Colors.muted)
 	empty.Position = UDim2.fromOffset(0, 50)
 	empty.Size = UDim2.new(1, 0, 1, -50)
 
@@ -104,7 +103,7 @@ function InventoryUI.start(gui: ScreenGui)
 		for index, entry in entries do
 			addCard(scroll, entry, index)
 		end
-		title.Text = `Inventaire ({#entries}/{Config.InventoryCapacity})`
+		title.Text = `Inventory ({#entries}/{Config.InventoryCapacity})`
 		empty.Visible = #entries == 0
 	end
 
@@ -116,7 +115,7 @@ function InventoryUI.start(gui: ScreenGui)
 	local close = Ui.button(panel, "X", UDim2.fromOffset(44, 40), toggle)
 	close.AnchorPoint = Vector2.new(1, 0)
 	close.Position = UDim2.fromScale(1, 0)
-	Ui.button(gui:WaitForChild("Buttons"), "Inventaire", UDim2.new(1, 0, 0, 46), toggle).LayoutOrder = 1
+	Ui.button(gui:WaitForChild("Buttons"), "Inventory", UDim2.new(1, 0, 0, 46), toggle).LayoutOrder = 1
 
 	Net.get("InventoryChanged").OnClientEvent:Connect(function(newInventory: Types.Inventory)
 		inventory = newInventory

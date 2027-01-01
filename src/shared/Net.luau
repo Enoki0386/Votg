@@ -5,10 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 export type RemoteName =
 	"InventoryChanged" -- serveur -> client : Types.Inventory
 	| "CrateOpened" -- serveur -> client : { string } (ids d'objets)
+	| "CrateHit" -- serveur -> client : position, dégâts
 	| "Notify" -- serveur -> client : string
-	| "Teleport" -- client -> serveur : Types.Destination
 
-local NAMES: { RemoteName } = { "InventoryChanged", "CrateOpened", "Notify", "Teleport" }
+local NAMES: { RemoteName } = { "InventoryChanged", "CrateOpened", "CrateHit", "Notify" }
 local FOLDER_NAME = "Remotes"
 
 local Net = {}

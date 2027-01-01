@@ -7,16 +7,13 @@ local Crates = require(script.Systems.Crates)
 local Inventory = require(script.Systems.Inventory)
 local PlayerData = require(script.Systems.PlayerData)
 local Plots = require(script.Systems.Plots)
-local Teleport = require(script.Systems.Teleport)
-local World = require(script.World)
 
 Net.createAll()
-local world = World.build()
+local map = workspace:WaitForChild("Map")
 
 Inventory.init()
-Plots.init(world.plots)
-Teleport.init()
-Crates.init(world.cratesFolder)
+Plots.init(map:WaitForChild("Plots"))
+Crates.init(map:WaitForChild("Crates") :: Folder)
 
 -- En dernier : les systèmes ci-dessus doivent être abonnés avant le premier chargement.
 PlayerData.start()

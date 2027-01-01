@@ -50,3 +50,7 @@ globals:
     any: true
   warn:
     any: true
+  TweenInfo.new:
+    any: true
+  Vector3.yAxis:
+    any: true

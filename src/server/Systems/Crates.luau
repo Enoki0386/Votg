@@ -15,7 +15,7 @@ type Crate = {
 	zoneId: string,
 	model: Model,
 	position: Vector3,
-	hitsLeft: number,
+	health: number,
 	claimedBy: Player?,
 	lastHitAt: number,
 }
@@ -58,7 +58,7 @@ local function findSpot(zone: Types.Zone): Vector3?
 	return nil
 end
 
-local function buildModel(spot: Vector3, hits: number): (Model, ProximityPrompt)
+local function buildModel(spot: Vector3, health: number): (Model, ProximityPrompt)
 	local model = Instance.new("Model")
 	model.Name = "Crate"
 	local base = CFrame.new(spot + Vector3.new(0, FLOOR_HEIGHT + CRATE_SIZE / 2, 0))
@@ -87,14 +87,14 @@ local function buildModel(spot: Vector3, hits: number): (Model, ProximityPrompt)
 	end
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Caisse"
-	prompt.ActionText = "Frapper"
+	prompt.ObjectText = "Crate"
+	prompt.ActionText = "Hit"
 	prompt.MaxActivationDistance = Config.CratePromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 
-	model:SetAttribute("MaxHits", hits)
-	model:SetAttribute("HitsLeft", hits)
+	model:SetAttribute("MaxHealth", health)
+	model:SetAttribute("Health", health)
 	return model, prompt
 end
 
@@ -137,19 +137,21 @@ local function onHit(player: Player, crate: Crate): boolean
 
 	local claimedBy = crate.claimedBy
 	if claimedBy and claimedBy ~= player and now - crate.lastHitAt < Config.CrateClaimSeconds then
-		Net.get("Notify"):FireClient(player, `Cette caisse est réservée à {claimedBy.DisplayName}.`)
+		Net.get("Notify"):FireClient(player, `{claimedBy.DisplayName} is already opening this crate.`)
 		return false
 	end
 	if not Inventory.hasRoom(data, #Config.Zones[crate.zoneId].lootCountWeights) then
-		Net.get("Notify"):FireClient(player, "Ton inventaire est plein.")
+		Net.get("Notify"):FireClient(player, "Your inventory is full.")
 		return false
 	end
 
 	crate.claimedBy = player
 	crate.lastHitAt = now
-	crate.hitsLeft -= 1
-	if crate.hitsLeft > 0 then
-		crate.model:SetAttribute("HitsLeft", crate.hitsLeft)
+	local damage = math.min(Config.BaseDamage, crate.health)
+	crate.health -= damage
+	Net.get("CrateHit"):FireClient(player, crate.position, damage)
+	if crate.health > 0 then
+		crate.model:SetAttribute("Health", crate.health)
 		return false
 	end
 	open(player, data, crate)
@@ -164,12 +166,12 @@ local function spawnCrate(zoneId: string)
 		return
 	end
 
-	local model, prompt = buildModel(spot, zone.crateHits)
+	local model, prompt = buildModel(spot, zone.crateHealth)
 	local crate: Crate = {
 		zoneId = zoneId,
 		model = model,
 		position = spot,
-		hitsLeft = zone.crateHits,
+		health = zone.crateHealth,
 		claimedBy = nil,
 		lastHitAt = 0,
 	}

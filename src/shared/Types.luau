@@ -18,7 +18,7 @@ export type Zone = {
 	name: string,
 	center: Vector3, -- centre du sol de la zone
 	size: Vector2, -- largeur (X), profondeur (Z)
-	crateHits: number,
+	crateHealth: number,
 	maxCrates: number,
 	respawnSeconds: number,
 	lootCountWeights: { number }, -- poids pour 1, 2, 3... objets
@@ -39,7 +39,5 @@ export type PlayerSave = {
 	nextItemUid: number,
 	inventory: Inventory,
 }
-
-export type Destination = "Plot" | "Spawn"
 
 return nil

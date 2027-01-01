@@ -19,7 +19,8 @@ fetch lune lune-org/lune/releases/download/v0.10.4/lune-0.10.4-linux-x86_64.zip
 [ -f .tools/globalTypes.d.luau ] || curl -sSfL -o .tools/globalTypes.d.luau \
 	https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
 
-.tools/stylua --check src tests
+.tools/stylua --check src tests scripts/*.luau
+.tools/lune run scripts/build-map.luau
 .tools/selene src
 .tools/rojo sourcemap default.project.json -o sourcemap.json
 .tools/luau-lsp analyze --sourcemap=sourcemap.json --definitions=.tools/globalTypes.d.luau --ignore="vendor/**" src

@@ -1,21 +1,14 @@
---!strict
--- Construit la carte par code : sol, place centrale, parcelles et zones.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
+-- Génère assets/Map.rbxm : la carte visible dans Studio avant de lancer le jeu.
+-- Attention : relancer ce script écrase les retouches faites à la main dans ce fichier.
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+local load = require("./load-shared")
 
-local Config = require(ReplicatedStorage.Shared.Config)
-local Types = require(ReplicatedStorage.Shared.Types)
+local Instance = roblox.Instance
+local Vector2, Vector3, CFrame = roblox.Vector2, roblox.Vector3, roblox.CFrame
+local Color3, UDim2, Enum = roblox.Color3, roblox.UDim2, roblox.Enum
 
-export type PlotRefs = {
-	model: Model,
-	arrival: CFrame,
-	signLabel: TextLabel,
-}
-
-export type WorldRefs = {
-	plots: { PlotRefs },
-	cratesFolder: Folder,
-}
+local Config = load("Config")
 
 local AVENUE_HALF_WIDTH = 16
 local PLOT_GAP = 12
@@ -36,54 +29,54 @@ local COLORS = {
 	pedestal = Color3.fromRGB(240, 240, 236),
 	zoneFloor = Color3.fromRGB(122, 118, 112),
 	fence = Color3.fromRGB(84, 74, 66),
+	claim = Color3.fromRGB(80, 210, 100),
 }
 
-local World = {}
-
-local function addPart(
-	parent: Instance,
-	name: string,
-	size: Vector3,
-	cframe: CFrame,
-	color: Color3,
-	material: Enum.Material?
-): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.Size = size
-	part.CFrame = cframe
-	part.Color = color
-	part.Material = material or Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-	return part
+local function create(className, parent, properties)
+	local instance = Instance.new(className)
+	for key, value in properties do
+		instance[key] = value
+	end
+	instance.Parent = parent
+	return instance
 end
 
-local function addSign(part: Part, text: string): TextLabel
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextScaled = true
-	label.Text = text
-	label.Parent = gui
-	gui.Parent = part
-	return label
+local function addPart(parent, name, size, cframe, color, material, className)
+	return create(className or "Part", parent, {
+		Name = name,
+		Anchored = true,
+		Size = size,
+		CFrame = cframe,
+		Color = color,
+		Material = material or Enum.Material.SmoothPlastic,
+		TopSurface = Enum.SurfaceType.Smooth,
+		BottomSurface = Enum.SurfaceType.Smooth,
+	})
 end
 
-local function buildGround(parent: Instance)
+local function addSign(part, text)
+	local gui = create("SurfaceGui", part, {
+		Face = Enum.NormalId.Front,
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = 40,
+	})
+	create("TextLabel", gui, {
+		Name = "Label",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		FontFace = roblox.Font.fromEnum(Enum.Font.GothamBold),
+		TextColor3 = Color3.new(1, 1, 1),
+		TextScaled = true,
+		Text = text,
+	})
+end
+
+local function buildGround(parent)
 	addPart(parent, "Ground", GROUND_SIZE, CFrame.new(GROUND_CENTER), COLORS.grass, Enum.Material.Grass)
 
 	-- Murs invisibles pour ne pas tomber de la carte.
 	local halfX, halfZ = GROUND_SIZE.X / 2, GROUND_SIZE.Z / 2
-	local function border(size: Vector3, offset: Vector3)
+	local function border(size, offset)
 		local wall = addPart(parent, "Border", size, CFrame.new(GROUND_CENTER + offset), COLORS.grass)
 		wall.Transparency = 1
 	end
@@ -93,39 +86,34 @@ local function buildGround(parent: Instance)
 	end
 end
 
-local function buildPlaza(parent: Instance)
+local function buildPlaza(parent)
+	local spawnPosition = Config.SpawnPosition
 	addPart(
 		parent,
 		"Plaza",
 		Vector3.new(56, 0.4, 56),
-		CFrame.new(Config.SpawnPosition + Vector3.new(0, 0.2, 0)),
+		CFrame.new(spawnPosition + Vector3.new(0, 0.2, 0)),
 		COLORS.plaza,
 		Enum.Material.Cobblestone
 	)
-	local spawnPad = Instance.new("SpawnLocation")
-	spawnPad.Name = "MainSpawn"
-	spawnPad.Anchored = true
-	spawnPad.Neutral = true
-	spawnPad.Duration = 0
-	spawnPad.Size = Vector3.new(14, 0.4, 14)
-	spawnPad.CFrame = CFrame.new(Config.SpawnPosition + Vector3.new(0, 0.6, 0))
-	spawnPad.Color = COLORS.trim
-	spawnPad.TopSurface = Enum.SurfaceType.Smooth
-	spawnPad.Parent = parent
+	local pad = addPart(
+		parent,
+		"MainSpawn",
+		Vector3.new(14, 0.4, 14),
+		CFrame.new(spawnPosition + Vector3.new(0, 0.6, 0)),
+		COLORS.trim,
+		nil,
+		"SpawnLocation"
+	)
+	pad.Neutral = true
+	pad.Duration = 0
 end
 
-local function buildPlot(parent: Instance, index: number, origin: CFrame): PlotRefs
-	local model = Instance.new("Model")
-	model.Name = `Plot{index}`
+local function buildPlot(parent, index, origin)
+	local model = create("Model", parent, { Name = `Plot{index}` })
 	local size = Config.PlotSize
 
-	local function add(
-		name: string,
-		partSize: Vector3,
-		position: Vector3,
-		color: Color3,
-		material: Enum.Material?
-	): Part
+	local function add(name, partSize, position, color, material)
 		return addPart(model, name, partSize, origin * CFrame.new(position), color, material)
 	end
 
@@ -160,8 +148,7 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame): PlotR
 		)
 		glass.Transparency = 0.6
 	end
-	local sign = add("Sign", Vector3.new(40, 4, 1), Vector3.new(0, 11.4, -5.5), COLORS.trim)
-	local signLabel = addSign(sign, "Parcelle libre")
+	addSign(add("Sign", Vector3.new(40, 4, 1), Vector3.new(0, 11.4, -5.5), COLORS.trim), "Unclaimed")
 
 	add("Counter", Vector3.new(14, 3.4, 3), Vector3.new(0, 2.3, 12), COLORS.counter, Enum.Material.Wood)
 
@@ -179,25 +166,47 @@ local function buildPlot(parent: Instance, index: number, origin: CFrame): PlotR
 		pedestal:SetAttribute("Slot", slot)
 	end
 
-	model.Parent = parent
-	return {
-		model = model,
-		-- Devant l'entrée, tourné vers la boutique.
-		arrival = origin * CFrame.new(0, 4, -15) * CFrame.Angles(0, math.pi, 0),
-		signLabel = signLabel,
-	}
+	-- Dalle à toucher pour prendre la parcelle.
+	local claim =
+		add("ClaimPad", Vector3.new(10, 0.6, 10), Vector3.new(0, 0.7, -15), COLORS.claim, Enum.Material.Neon)
+	claim.CanCollide = false
+	local billboard = create("BillboardGui", claim, {
+		Name = "Billboard",
+		Size = UDim2.fromScale(10, 2.5),
+		StudsOffsetWorldSpace = Vector3.new(0, 5, 0),
+		MaxDistance = 150,
+	})
+	create("TextLabel", billboard, {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		FontFace = roblox.Font.fromEnum(Enum.Font.GothamBold),
+		TextColor3 = Color3.new(1, 1, 1),
+		TextStrokeTransparency = 0,
+		TextScaled = true,
+		Text = "CLAIM SHOP",
+	})
+
+	-- Point d'arrivée de la téléportation "My Shop", devant l'entrée et tourné vers elle.
+	local arrival = addPart(
+		model,
+		"Arrival",
+		Vector3.new(1, 1, 1),
+		origin * CFrame.new(0, 4, -15) * CFrame.Angles(0, math.pi, 0),
+		COLORS.claim
+	)
+	arrival.Transparency = 1
+	arrival.CanCollide = false
+	arrival.CanTouch = false
+	arrival.CanQuery = false
 end
 
-local function buildPlots(parent: Instance): { PlotRefs }
-	local folder = Instance.new("Folder")
-	folder.Name = "Plots"
-	folder.Parent = parent
-
+local function buildPlots(parent)
+	local folder = create("Folder", parent, { Name = "Plots" })
 	local rows = math.ceil(Config.PlotCount / 2)
 	local step = Config.PlotSize + PLOT_GAP
 	local avenueLength = rows * step
 	addPart(
-		folder,
+		parent,
 		"Avenue",
 		Vector3.new(AVENUE_HALF_WIDTH * 2, 0.3, avenueLength),
 		CFrame.new(0, 0.15, FIRST_PLOT_Z - step / 2 + avenueLength / 2),
@@ -205,21 +214,17 @@ local function buildPlots(parent: Instance): { PlotRefs }
 		Enum.Material.Asphalt
 	)
 
-	local plots: { PlotRefs } = {}
 	for index = 1, Config.PlotCount do
 		local side = if index % 2 == 1 then -1 else 1
 		local row = math.ceil(index / 2) - 1
 		local position =
 			Vector3.new(side * (AVENUE_HALF_WIDTH + Config.PlotSize / 2), 0, FIRST_PLOT_Z + row * step)
-		local origin = CFrame.lookAt(position, position - Vector3.new(side, 0, 0))
-		table.insert(plots, buildPlot(folder, index, origin))
+		buildPlot(folder, index, CFrame.lookAt(position, position - Vector3.new(side, 0, 0)))
 	end
-	return plots
 end
 
-local function buildZone(parent: Instance, zoneId: string, zone: Types.Zone)
-	local model = Instance.new("Model")
-	model.Name = zoneId
+local function buildZone(parent, zoneId, zone)
+	local model = create("Model", parent, { Name = zoneId })
 	local center, size = zone.center, zone.size
 	addPart(
 		model,
@@ -230,7 +235,7 @@ local function buildZone(parent: Instance, zoneId: string, zone: Types.Zone)
 		Enum.Material.Concrete
 	)
 
-	local function fence(offset: Vector3, fenceSize: Vector3)
+	local function fence(offset, fenceSize)
 		local cframe = CFrame.new(center + offset + Vector3.new(0, 3, 0))
 		addPart(model, "Fence", fenceSize, cframe, COLORS.fence, Enum.Material.CorrodedMetal)
 	end
@@ -256,29 +261,18 @@ local function buildZone(parent: Instance, zoneId: string, zone: Types.Zone)
 		local cframe = CFrame.new(center.X, 0.15, center.Z + halfZ + pathLength / 2)
 		addPart(model, "Path", Vector3.new(20, 0.3, pathLength), cframe, COLORS.road, Enum.Material.Asphalt)
 	end
-	model.Parent = parent
 end
 
-function World.build(): WorldRefs
-	local map = Instance.new("Folder")
-	map.Name = "Map"
-	buildGround(map)
-	buildPlaza(map)
-	local plots = buildPlots(map)
-
-	local zonesFolder = Instance.new("Folder")
-	zonesFolder.Name = "Zones"
-	zonesFolder.Parent = map
-	for zoneId, zone in Config.Zones do
-		buildZone(zonesFolder, zoneId, zone)
-	end
-
-	local cratesFolder = Instance.new("Folder")
-	cratesFolder.Name = "Crates"
-	cratesFolder.Parent = map
-
-	map.Parent = Workspace
-	return { plots = plots, cratesFolder = cratesFolder }
+local map = create("Folder", nil, { Name = "Map" })
+buildGround(map)
+buildPlaza(map)
+buildPlots(map)
+local zones = create("Folder", map, { Name = "Zones" })
+for zoneId, zone in Config.Zones do
+	buildZone(zones, zoneId, zone)
 end
+create("Folder", map, { Name = "Crates" })
 
-return World
+fs.writeDir("assets")
+fs.writeFile("assets/Map.rbxm", roblox.serializeModel({ map }))
+print("assets/Map.rbxm généré")

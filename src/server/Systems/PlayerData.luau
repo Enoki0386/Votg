@@ -54,7 +54,7 @@ local function load(player: Player)
 	})
 	if not profile then
 		-- Ne jamais laisser jouer avec un profil vide : il écraserait la vraie sauvegarde.
-		player:Kick("Impossible de charger ta sauvegarde. Reviens dans un instant.")
+		player:Kick("Could not load your save data. Please rejoin in a moment.")
 		return
 	end
 
@@ -62,7 +62,7 @@ local function load(player: Player)
 	profile:Reconcile()
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
-		player:Kick("Ta sauvegarde a été ouverte ailleurs. Reconnecte-toi.")
+		player:Kick("Your save data was opened on another server. Please rejoin.")
 	end)
 
 	if player.Parent ~= Players then

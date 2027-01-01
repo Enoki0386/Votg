@@ -7,8 +7,14 @@
       "Server": { "$path": "src/server" },
       "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "vendor/ProfileStore" } }
     },
-    "StarterPlayer": { "StarterPlayerScripts": { "Client": { "$path": "src/client" } } },
-    "Workspace": { "$properties": { "StreamingEnabled": false } },
+    "StarterPlayer": {
+      "$properties": { "CharacterWalkSpeed": 24 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false },
+      "Map": { "$path": "assets/Map.rbxm" }
+    },
     "Lighting": {
       "$properties": { "ClockTime": 15, "Brightness": 2.5, "OutdoorAmbient": [0.5, 0.5, 0.55] }
     }

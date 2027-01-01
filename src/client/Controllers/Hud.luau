@@ -7,6 +7,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Ui = require(script.Parent.Parent.Ui)
+local Teleport = require(script.Parent.Teleport)
 
 local MESSAGE_SECONDS = 3.5
 local MAX_MESSAGES = 5
@@ -58,9 +59,11 @@ function Hud.start(): ScreenGui
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "VotgHud"
 	gui.ResetOnSpawn = false
+	-- Sans cela, un panneau peut recouvrir son propre contenu.
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local buttons = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 200), Ui.Colors.panel)
+	local buttons = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 230), Ui.Colors.panel)
 	buttons.BackgroundTransparency = 1
 	buttons.AnchorPoint = Vector2.new(0, 0.5)
 	buttons.Position = UDim2.new(0, 12, 0.4, 0)
@@ -69,30 +72,35 @@ function Hud.start(): ScreenGui
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = buttons
 
-	local counter = Ui.label(buttons, "Caisses : 0", 16, Ui.Colors.text)
+	local counter = Ui.label(buttons, "Crates: 0", 16, Ui.Colors.text)
 	counter.Size = UDim2.new(1, 0, 0, 30)
 	counter.BackgroundColor3 = Ui.Colors.panel
 	counter.BackgroundTransparency = 0.15
 	Ui.corner(counter, 8)
 	local function refreshCounter()
 		local opened = player:GetAttribute("CratesOpened")
-		counter.Text = `Caisses : {if typeof(opened) == "number" then opened else 0}`
+		counter.Text = `Crates: {if typeof(opened) == "number" then opened else 0}`
 	end
 	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCounter)
 	refreshCounter()
 
-	local teleport = Net.get("Teleport")
-	local buttonSize = UDim2.new(1, 0, 0, 46)
-	Ui.button(buttons, "Ma boutique", buttonSize, function()
-		teleport:FireServer("Plot")
-	end).LayoutOrder =
-		2
-	Ui.button(buttons, "Place centrale", buttonSize, function()
-		teleport:FireServer("Spawn")
-	end).LayoutOrder =
-		3
+	local damage = Ui.label(buttons, `Damage: {Config.BaseDamage}`, 16, Ui.Colors.text)
+	damage.Size = UDim2.new(1, 0, 0, 30)
+	damage.BackgroundColor3 = Ui.Colors.panel
+	damage.BackgroundTransparency = 0.15
+	damage.LayoutOrder = 0
+	Ui.corner(damage, 8)
 
 	local showMessage = startMessages(gui)
+	local buttonSize = UDim2.new(1, 0, 0, 46)
+	Ui.button(buttons, "My Shop", buttonSize, function()
+		if not Teleport.toShop() then
+			showMessage("Claim a shop first: step on a green pad.", Ui.Colors.text)
+		end
+	end).LayoutOrder =
+		2
+	Ui.button(buttons, "Town Square", buttonSize, Teleport.toSpawn).LayoutOrder = 3
+
 	Net.get("Notify").OnClientEvent:Connect(function(text: string)
 		showMessage(text, Ui.Colors.text)
 	end)
