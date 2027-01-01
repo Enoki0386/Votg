@@ -7,8 +7,10 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Style)
+local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(script.Parent.Parent.Ui)
 
 local C = Style.Color
@@ -16,18 +18,28 @@ local C = Style.Color
 local SHAKE_SECONDS = 0.18
 local SHAKE_ANGLE = math.rad(7)
 local DAMAGE_SECONDS = 0.8
-local BURST_DISTANCE = 120
+local BURST_DISTANCE = 90
+local BURST_PIECES = 12
 local BURST_SHRINK = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
-local positions: { [Instance]: Vector3 } = {}
+local BURST_COLORS: { [string]: { Color3 } } = {
+	box = { Color3.fromRGB(222, 176, 120), Color3.fromRGB(184, 134, 84), C.white },
+	safe = { C.metal, C.stoneDark, C.stone },
+	chest = { C.gold, C.goldLight, Color3.fromRGB(176, 62, 74) },
+}
+local WOOD = { C.woodLight, C.wood, C.woodDark }
+
+local crates: { [Instance]: { position: Vector3, kindId: string } } = {}
 
 local CrateFX = {}
 
 -- Tailles en studs : la barre garde ses proportions à toute distance.
-local function showHealth(body: Instance): (Frame, TextLabel)
+local function showHealth(body: BasePart, kind: Types.CrateKind): (Frame, TextLabel)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(3.8, 0.85)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.3, 0)
+	-- Au-dessus de la caisse, quelle que soit sa taille.
+	local ground = body.Position.Y - body.Size.Y / 2
+	gui.StudsOffsetWorldSpace = Vector3.new(0, ground + kind.height + 1.2 - body.Position.Y, 0)
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = 45
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -57,28 +69,28 @@ local function showHealth(body: Instance): (Frame, TextLabel)
 	return fill, text
 end
 
--- Éclats de bois et pièces quand une caisse cède.
-local function burst(position: Vector3)
+-- Éclats et pièces quand une caisse cède.
+local function burst(position: Vector3, kindId: string)
 	local camera = Workspace.CurrentCamera
 	if not camera or (camera.CFrame.Position - position).Magnitude > BURST_DISTANCE then
 		return
 	end
-	local colors = { C.woodLight, C.wood, C.woodDark, C.gold, C.goldLight }
-	for index = 1, 20 do
-		local coin = index % 5 >= 3
+	local colors = BURST_COLORS[kindId] or WOOD
+	for index = 1, BURST_PIECES do
+		local coin = index % 4 == 0
 		local piece = Instance.new("Part")
 		piece.Size = if coin then Vector3.new(0.3, 1, 1) else Vector3.new(1.5, 0.4, 0.8)
 		if coin then
 			piece.Shape = Enum.PartType.Cylinder
 		end
-		piece.Color = colors[index % 5 + 1]
+		piece.Color = if coin then C.gold else colors[index % #colors + 1]
 		piece.Material = Enum.Material.SmoothPlastic
 		piece.CanCollide = false
 		piece.CanTouch = false
 		piece.CanQuery = false
 		piece.CastShadow = false
 		piece.CFrame = CFrame.new(position + Vector3.new(0, 1.5, 0)) * CFrame.Angles(index, index * 2, 0)
-		local angle = index / 20 * math.pi * 2
+		local angle = index / BURST_PIECES * math.pi * 2
 		piece.AssemblyLinearVelocity =
 			Vector3.new(math.cos(angle) * 16, math.random(28, 48), math.sin(angle) * 16)
 		piece.AssemblyAngularVelocity = Vector3.new(math.random(-12, 12), math.random(-12, 12), 8)
@@ -96,7 +108,7 @@ local function showDamage(position: Vector3, damage: number)
 	anchor.CanTouch = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.one
-	anchor.Position = position + Vector3.new(math.random(-15, 15) / 10, 7, 0)
+	anchor.Position = position + Vector3.new(math.random(-15, 15) / 10, 8, 0)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(4, 2)
 	gui.AlwaysOnTop = true
@@ -124,10 +136,20 @@ local function attach(instance: Instance)
 	end
 	local crate: Model = instance
 	local body = crate:WaitForChild("Body", 5)
-	if not body then
+	local kindId = crate:GetAttribute("Kind")
+	local kind = if typeof(kindId) == "string" then Config.CrateKinds[kindId] else nil
+	if not body or not body:IsA("BasePart") or not kind then
 		return
 	end
-	local fill, text = showHealth(body)
+	local fill, text = showHealth(body, kind)
+	-- Un coffre partagé se reconnaît de loin.
+	if kind.shared then
+		local call =
+			Ui.text(body:FindFirstChildOfClass("BillboardGui") :: Instance, "TEAM CHEST", 20, C.goldLight, 2)
+		call.Size = UDim2.fromScale(1.6, 0.9)
+		call.Position = UDim2.fromScale(-0.3, -0.95)
+		call.TextScaled = true
+	end
 	local shaking = false
 
 	local function refresh()
@@ -139,7 +161,7 @@ local function attach(instance: Instance)
 		end
 	end
 	refresh()
-	positions[crate] = crate:GetPivot().Position
+	crates[crate] = { position = crate:GetPivot().Position, kindId = kindId :: string }
 
 	-- La connexion disparaît avec la caisse quand elle est détruite.
 	crate:GetAttributeChangedSignal("Health"):Connect(function()
@@ -165,10 +187,10 @@ end
 
 function CrateFX.start()
 	CollectionService:GetInstanceRemovedSignal("Crate"):Connect(function(crate)
-		local position = positions[crate]
-		positions[crate] = nil
-		if position then
-			burst(position)
+		local info = crates[crate]
+		crates[crate] = nil
+		if info then
+			burst(info.position, info.kindId)
 		end
 	end)
 	CollectionService:GetInstanceAddedSignal("Crate"):Connect(attach)

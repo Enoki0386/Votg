@@ -14,7 +14,8 @@ Config.CratePromptDistance = 10
 Config.CrateMaxReach = 16 -- marge serveur pour la latence
 Config.CrateHitCooldown = 0.2
 Config.CrateClaimSeconds = 6 -- une caisse entamée reste réservée pendant ce délai
-Config.CrateMinSpacing = 9
+Config.CrateMinSpacing = 11
+Config.CrateShareReward = 0.1 -- part des dégâts à faire pour avoir son butin sur un coffre partagé
 
 Config.BaseDamage = 25 -- dégâts par coup, à mains nues
 Config.LoadingScreenDistance = 100 -- au-delà, la téléportation affiche un chargement
@@ -28,6 +29,16 @@ local refinements: { Types.Refinement } = {
 Config.Refinements = refinements
 Config.RefineCooldown = 0.8
 
+-- Grade de l'établi : le grade N travaille les N premières raretés. cost : prix pour atteindre ce grade.
+local benchGrades: { Types.BenchGrade } = {
+	{ rarity = "Common", cost = 0 },
+	{ rarity = "Uncommon", cost = 150 },
+	{ rarity = "Rare", cost = 800 },
+	{ rarity = "Epic", cost = 3000 },
+	{ rarity = "Legendary", cost = 12000 },
+}
+Config.BenchGrades = benchGrades
+
 -- Vente aux PNJ. Délai en secondes selon le rapport prix / valeur, pour un objet Common.
 -- Entre deux lignes, le délai est interpolé. Au-delà de la dernière, personne n'achète.
 Config.ShelvesPerPlot = 8
@@ -40,28 +51,29 @@ Config.SaleTimes = {
 }
 Config.FirstSaleSeconds = 6 -- toute première vente, pour apprendre
 Config.MaxPriceRatio = 10
-Config.BrowseSeconds = { min = 12, max = 22 } -- entre deux clients curieux
+Config.PriceStep = 0.1 -- boutons de prix : part du prix moyen, toujours la même dans les deux sens
+Config.FirstReviewSeconds = 5
+Config.ReviewSeconds = { min = 40, max = 75 } -- entre deux avis, donnés sans entrer dans la boutique
 Config.VisitWalkSeconds = 8 -- marche du client jusqu'au comptoir
 Config.StreetStart = 36 -- côté place : les animaux font demi-tour
 Config.StreetEnd = 360 -- bout de la rue : ils y apparaissent et disparaissent
 Config.StreetPets = 7
 Config.ShopReach = 50 -- distance max au centre de la boutique pour y agir
 
--- Enchères sur les piliers
+-- Enchères entre joueurs, sur les étagères
 Config.AuctionSeconds = 120
 Config.AuctionExtendSeconds = 15 -- une offre tardive laisse au moins ce temps aux autres
 Config.AuctionMinRaise = 0.05
 
--- Auction house : 3 conteneurs au contenu caché.
+-- Auction house : 3 conteneurs au contenu caché, misés depuis un écran unique.
 Config.ContainerCount = 3
 Config.ContainerPeriod = 15 * 60
 Config.ContainerFirstDelay = 2 * 60 -- première vente d'un serveur tout neuf
 Config.ContainerBidSeconds = 60
 Config.ContainerExtendSeconds = 8
 Config.ContainerMinRaise = 0.1
-Config.ContainerReach = 60
-Config.ContainerRevealSeconds = 0.9 -- entre deux objets dévoilés
-Config.ContainerShowSeconds = 15 -- objets exposés après l'ouverture
+Config.HouseReach = 60 -- distance max à la porte pour miser ou acheter
+Config.ContainerShowSeconds = 15 -- contenu dévoilé après la vente
 local containerTiers: { Types.ContainerTier } = {
 	{
 		name = "Rusty Container",
@@ -89,12 +101,43 @@ local containerTiers: { Types.ContainerTier } = {
 	},
 }
 Config.ContainerTiers = containerTiers
+-- Lots de l'auction house : achat immédiat, autant de fois qu'on veut, un objet par lot.
+-- Payés avec les pièces du jeu seulement, jamais avec des Robux. Les chances sont affichées.
+Config.LotAmounts = { 1, 10 }
+local lots: { Types.Lot } = {
+	{
+		name = "Attic Lot",
+		price = 190,
+		featured = "jukebox",
+		rarityWeights = { Common = 60, Uncommon = 25, Rare = 10, Epic = 4, Legendary = 1 },
+	},
+	{
+		name = "Collector Lot",
+		price = 420,
+		featured = "arcade_cabinet",
+		rarityWeights = { Common = 20, Uncommon = 40, Rare = 28, Epic = 10, Legendary = 2 },
+	},
+	{
+		name = "Royal Lot",
+		price = 850,
+		featured = "gold_engine",
+		rarityWeights = { Common = 0, Uncommon = 35, Rare = 40, Epic = 20, Legendary = 5 },
+	},
+}
+Config.Lots = lots
 -- Enchérisseurs PNJ : chacun s'arrête à une part tirée au hasard de la vraie valeur du contenu.
 Config.Rivals = { "Rex", "Mittens", "Cocoa", "Biscuit", "Pepper" }
 Config.RivalLimit = { min = 0.45, max = 1.05 }
 Config.RivalDelay = { min = 3, max = 8 }
 
--- Objets équipés : bonus de dégâts sur les caisses, plus fort si l'objet est rare et affiné.
+-- Objets équipés, exposés sur les piliers de la boutique. Le bonus est plus fort si l'objet est rare et affiné.
+-- scale convertit Config.EquipBoosts pour chaque effet.
+local effects: { [Types.EffectId]: Types.Effect } = {
+	power = { name = "Power", text = "crate damage", scale = 1 },
+	charm = { name = "Charm", text = "coins from customers", scale = 0.4 },
+	treasure = { name = "Treasure", text = "chance of a bonus item", scale = 0.5 },
+}
+Config.Effects = effects
 Config.EquipSlots = 4
 Config.EquipLevelBonus = 0.25 -- par niveau d'affinage
 local equipBoosts: { [Types.RarityId]: number } = {
@@ -105,6 +148,9 @@ local equipBoosts: { [Types.RarityId]: number } = {
 	Legendary = 0.6,
 }
 Config.EquipBoosts = equipBoosts
+
+-- Taille des personnages : les avatars géants sont réduits pour passer les portes.
+Config.MaxCharacterHeight = 7.5
 
 Config.SpawnPosition = Vector3.new(0, 0, 0)
 
@@ -135,15 +181,69 @@ local rarities: { [Types.RarityId]: Types.Rarity } = {
 }
 Config.Rarities = rarities
 
+-- Sortes de caisses. weight : fréquence d'apparition ; max : nombre maximum en même temps dans une zone.
+-- shared : plusieurs joueurs peuvent frapper ensemble, et chacun reçoit son propre butin.
+local zoneLoot: { [Types.RarityId]: number } = {}
+for rarityId, rarity in rarities do
+	zoneLoot[rarityId] = rarity.weight
+end
+local crateKinds: { [string]: Types.CrateKind } = {
+	box = {
+		name = "Cardboard Box",
+		weight = 24,
+		max = 5,
+		health = 50,
+		height = 2.8,
+		lootCountWeights = { 1 },
+		rarityWeights = zoneLoot,
+	},
+	crate = {
+		name = "Crate",
+		weight = 42,
+		max = 8,
+		health = 100,
+		height = 4.1,
+		lootCountWeights = { 60, 30, 10 },
+		rarityWeights = zoneLoot,
+	},
+	big_crate = {
+		name = "Big Crate",
+		weight = 18,
+		max = 3,
+		health = 275,
+		height = 6.4,
+		lootCountWeights = { 0, 0, 50, 35, 15 },
+		rarityWeights = zoneLoot,
+	},
+	safe = {
+		name = "Safe",
+		weight = 10,
+		max = 2,
+		health = 325,
+		height = 4.6,
+		lootCountWeights = { 50, 50 },
+		rarityWeights = { Common = 20, Uncommon = 40, Rare = 28, Epic = 10, Legendary = 2 },
+	},
+	chest = {
+		name = "Treasure Chest",
+		weight = 6,
+		max = 1,
+		health = 700,
+		height = 4.6,
+		shared = true,
+		lootCountWeights = { 0, 50, 40, 10 },
+		rarityWeights = { Common = 0, Uncommon = 35, Rare = 40, Epic = 20, Legendary = 5 },
+	},
+}
+Config.CrateKinds = crateKinds
+
 local zones: { [string]: Types.Zone } = {
 	garage = {
 		name = "Abandoned Garage",
 		center = Vector3.new(0, 0, -115),
 		size = Vector2.new(110, 90),
-		crateHealth = 100,
 		maxCrates = 14,
 		respawnSeconds = 6,
-		lootCountWeights = { 60, 30, 10 },
 	},
 }
 Config.Zones = zones

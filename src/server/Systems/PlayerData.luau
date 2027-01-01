@@ -7,12 +7,14 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
-	version = 3,
+	version = 4,
 	coins = 0,
 	cratesOpened = 0,
 	itemsSold = 0,
@@ -21,6 +23,8 @@ local TEMPLATE: Types.PlayerSave = {
 	inventory = {},
 	discovered = {},
 	unlockedSteps = 1,
+	benchGrade = 1,
+	likes = 0,
 	settings = { pets = true, guide = true, shadows = true },
 }
 
@@ -52,6 +56,25 @@ local function migrate(data: any)
 			data.unlockedSteps = math.max(data.unlockedSteps, item.level)
 		end
 		data.version = 3
+	end
+	-- v3 -> v4 : un objet équipé occupe un pilier numéroté ; la vente sur pilier n'existe plus ;
+	-- l'établi a un grade, au moins celui des objets déjà travaillés.
+	if data.version == 3 then
+		local slot = 0
+		data.benchGrade = 1
+		for _, item in data.inventory do
+			if item.equipped then
+				slot += 1
+				item.equipped = if slot <= Config.EquipSlots then slot else nil
+			end
+			if item.listing and item.listing.kind == "pedestal" then
+				item.listing = nil
+			end
+			if item.level > 0 then
+				data.benchGrade = math.max(data.benchGrade, Pricing.benchGrade(item.id))
+			end
+		end
+		data.version = 4
 	end
 end
 

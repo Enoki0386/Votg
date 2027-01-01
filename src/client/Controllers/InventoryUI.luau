@@ -1,5 +1,5 @@
 --!strict
--- Sac à dos : cliquer sur un objet pour l'équiper ou l'emmener à l'établi.
+-- Sac à dos : cliquer sur un objet pour l'équiper (sur un pilier) ou l'emmener à l'établi.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -9,8 +9,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
+local CardGrid = require(script.Parent.Parent.CardGrid)
 local Inventory = require(script.Parent.Parent.Inventory)
-local ItemCard = require(script.Parent.Parent.ItemCard)
 local Ui = require(script.Parent.Parent.Ui)
 local Window = require(script.Parent.Parent.Window)
 local Restore = require(script.Parent.Restore)
@@ -41,7 +41,16 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 	emptyText.AnchorPoint = Vector2.new(0.5, 0)
 	emptyText.Position = UDim2.new(0.5, 0, 0.5, 44)
 	emptyText.Size = UDim2.fromOffset(480, 70)
-	local scroll = Ui.grid(left, Vector2.new(ItemCard.Width, ItemCard.Height))
+	local renderDetail: () -> ()
+	local grid = CardGrid.new(left, function(entry)
+		selected = entry.uid
+		renderDetail()
+	end, function(frame, entry)
+		Ui.ribbon(
+			frame,
+			if entry.item.equipped then "Equipped" elseif entry.item.listing then "For sale" else nil
+		)
+	end)
 
 	local right = Ui.frame(window.well, "Detail", UDim2.new(0, 256, 1, -16), C.blueDark)
 	right.AnchorPoint = Vector2.new(1, 0)
@@ -62,7 +71,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 	local value = line(188, 28, 22, C.goldLight)
 	local boost = line(218, 44, 17, C.blueLight)
 
-	local equip = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.green, C.greenDark }, 24, function()
+	local equip = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.green, C.greenDark }, 22, function()
 		local item = selected and Inventory.get(selected)
 		if selected and item then
 			Net.get("EquipItem"):FireServer(selected, not item.equipped)
@@ -77,7 +86,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 	end)
 	clean.base.Position = UDim2.fromOffset(14, 336)
 
-	local function renderDetail()
+	renderDetail = function()
 		Ui.clear(iconHolder)
 		local item = selected and Inventory.get(selected)
 		right.Visible = item ~= nil
@@ -91,9 +100,11 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		state.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 		state.TextColor3 = rarity.color:Lerp(C.white, 0.35)
 		value.Text = `Value: {Format.coins(def.value)}`
-		local percent = math.round(Pricing.equipBoost(item.id, item.level) * 100)
-		boost.Text = if item.listing then "For sale in your shop" else `Equipped: +{percent}% crate damage`
-		equip.set(if item.equipped then "Unequip" else "Equip", item.listing == nil)
+		local effect = Config.Effects[def.effect]
+		boost.Text = if item.listing
+			then "For sale in your shop"
+			else `{effect.name}\n{Pricing.effectText(item.id, item.level)}`
+		equip.set(if item.equipped then "Unequip" else "Show on pedestal", item.listing == nil)
 		local full = item.level >= #Config.Refinements
 		clean.set(if full then "Fully restored" else "Take to workbench", not full and item.listing == nil)
 	end
@@ -102,18 +113,11 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		if not window.isOpen() then
 			return
 		end
-		Ui.clear(scroll)
 		local entries = Inventory.list()
 		if not selected or not Inventory.get(selected) then
 			selected = if entries[1] then entries[1].uid else nil
 		end
-		for index, entry in entries do
-			ItemCard.new(scroll, entry.item, function()
-				selected = entry.uid
-				renderDetail()
-			end).LayoutOrder =
-				index
-		end
+		grid.update(entries)
 		count.Text = `{#entries}/{Config.InventoryCapacity}`
 		empty.Visible = #entries == 0
 		renderDetail()

@@ -7,13 +7,17 @@ export type RemoteName =
 	| "CrateOpened" -- serveur -> client : { string } (objets déjà connus)
 	| "CrateHit" -- serveur -> client : position, dégâts
 	| "Notify" -- serveur -> client : string
-	| "ShopVisit" -- serveur -> client : Types.Visit
+	| "ShopVisit" -- serveur -> client : Types.Visit (à tous pour un achat, au vendeur pour un avis)
 	| "OfflineSales" -- serveur -> client : nombre d'objets, pièces gagnées
 	| "Discovered" -- serveur -> client : { string } (objets obtenus pour la première fois)
-	| "EquipItem" -- client -> serveur : uid, équiper ou non
+	| "EquipItem" -- client -> serveur : uid, équiper ou non, pilier voulu (facultatif)
 	| "UnlockStep" -- client -> serveur
 	| "SetSetting" -- client -> serveur : nom, valeur
 	| "BidContainer" -- client -> serveur : numéro, offre
+	| "BuyLot" -- client -> serveur : numéro du lot, quantité
+	| "LotOpened" -- serveur -> client : { string } (objets obtenus)
+	| "UpgradeBench" -- client -> serveur
+	| "LikeShop" -- client -> serveur : id du propriétaire
 	| "RefineItem" -- client -> serveur : uid
 	| "ListItem" -- client -> serveur : uid, Types.ListingKind, prix
 	| "UnlistItem" -- client -> serveur : uid
@@ -32,6 +36,10 @@ local NAMES: { RemoteName } = {
 	"UnlockStep",
 	"SetSetting",
 	"BidContainer",
+	"BuyLot",
+	"LotOpened",
+	"UpgradeBench",
+	"LikeShop",
 	"RefineItem",
 	"ListItem",
 	"UnlistItem",

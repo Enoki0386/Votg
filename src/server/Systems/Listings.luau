@@ -12,7 +12,7 @@ local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
 local RateLimit = require(script.Parent.RateLimit)
 
-local KINDS = { shelf = true, pedestal = true, auction = true }
+local KINDS = { shelf = true, auction = true }
 
 local Listings = {}
 
@@ -41,10 +41,9 @@ local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
 	if typeof(price) ~= "number" or not Pricing.isValidPrice(price, item.id, item.level) then
 		return
 	end
-	local slot = Inventory.freeSlot(data, kind == "shelf")
+	local slot = Inventory.freeSlot(data)
 	if not slot then
-		local place = if kind == "shelf" then "shelves are" else "pedestals are"
-		Net.get("Notify"):FireClient(player, `Your {place} full.`)
+		Net.get("Notify"):FireClient(player, "Your shelves are full.")
 		return
 	end
 	local listing: Types.Listing = { kind = kind :: any, slot = slot, price = price }

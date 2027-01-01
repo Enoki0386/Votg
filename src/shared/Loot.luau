@@ -57,13 +57,34 @@ local function rollFrom(
 	return group[math.floor(random() * #group) + 1]
 end
 
-function Loot.rollItem(zoneId: string, random: () -> number): string
+-- Un objet de la zone, avec les poids de rareté donnés.
+function Loot.rollItem(
+	zoneId: string,
+	rarityWeights: { [Types.RarityId]: number },
+	random: () -> number
+): string
 	return rollFrom(zoneId, random, function(rarity)
-		return Config.Rarities[rarity].weight
+		return rarityWeights[rarity]
 	end)
 end
 
--- Chance d'obtenir cet objet à chaque tirage de caisse, entre 0 et 1.
+-- Sorte de la prochaine caisse, parmi celles qui n'ont pas atteint leur maximum.
+function Loot.rollCrateKind(counts: { [string]: number }, random: () -> number): string
+	local kindIds: { string } = {}
+	for kindId, kind in Config.CrateKinds do
+		if (counts[kindId] or 0) < kind.max then
+			table.insert(kindIds, kindId)
+		end
+	end
+	table.sort(kindIds)
+	local weights = {}
+	for _, kindId in kindIds do
+		table.insert(weights, Config.CrateKinds[kindId].weight)
+	end
+	return kindIds[Loot.pickWeighted(weights, random)]
+end
+
+-- Chance d'obtenir cet objet à chaque tirage d'une caisse ordinaire, entre 0 et 1.
 function Loot.chance(itemId: string): number
 	local def = Items[itemId]
 	local total, same = 0, 1
@@ -81,21 +102,21 @@ function Loot.rollContainer(tier: Types.ContainerTier, zoneId: string, random: (
 	local count = tier.minItems + math.floor(random() * (tier.maxItems - tier.minItems + 1))
 	local itemIds: { string } = {}
 	for _ = 1, count do
-		table.insert(
-			itemIds,
-			rollFrom(zoneId, random, function(rarity)
-				return tier.rarityWeights[rarity]
-			end)
-		)
+		table.insert(itemIds, Loot.rollItem(zoneId, tier.rarityWeights, random))
 	end
 	return itemIds
 end
 
-function Loot.rollCrate(zoneId: string, random: () -> number): { string }
-	local count = Loot.pickWeighted(Config.Zones[zoneId].lootCountWeights, random)
+-- bonusChance : chance d'un objet de plus, donnée par les objets équipés.
+function Loot.rollCrate(zoneId: string, kindId: string, bonusChance: number, random: () -> number): { string }
+	local kind = Config.CrateKinds[kindId]
+	local count = Loot.pickWeighted(kind.lootCountWeights, random)
+	if random() < bonusChance then
+		count += 1
+	end
 	local itemIds: { string } = {}
 	for _ = 1, count do
-		table.insert(itemIds, Loot.rollItem(zoneId, random))
+		table.insert(itemIds, Loot.rollItem(zoneId, kind.rarityWeights, random))
 	end
 	return itemIds
 end

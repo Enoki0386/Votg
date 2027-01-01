@@ -14,6 +14,7 @@ export type Plot = {
 	pad: BasePart,
 	claimDecor: { BasePart }, -- visible tant que la parcelle est libre
 	label: TextLabel,
+	benchLabel: TextLabel,
 	billboard: BillboardGui,
 	owner: Player?,
 	floor: BasePart,
@@ -119,6 +120,7 @@ function Plots.init(folder: Instance)
 			pad = pad,
 			claimDecor = claimDecor,
 			label = sign:FindFirstChild("Label", true) :: TextLabel,
+			benchLabel = model:WaitForChild("BenchSign"):FindFirstChild("Label", true) :: TextLabel,
 			billboard = pad:WaitForChild("Billboard") :: BillboardGui,
 			owner = nil,
 			floor = model:WaitForChild("Floor") :: BasePart,

@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
@@ -49,15 +51,28 @@ local function freePad(): Vector3?
 	return best
 end
 
+type Step = { index: number, title: string, text: string, target: Vector3? }
+
+local STEP_COUNT = 7
+
+local function isForBench(item: Types.OwnedItem): boolean
+	return isFreeAndDirty(item) and Pricing.benchGrade(item.id) <= Inventory.stat("BenchGrade")
+end
+
 -- Consigne et destination du moment, ou nil quand tout est appris.
-local function currentStep(): (string?, Vector3?)
+-- L'établi amélioré une fois marque la fin : c'est la dernière chose à découvrir.
+local function currentStep(): Step?
 	local sold, refined = Inventory.stat("ItemsSold"), Inventory.stat("ItemsRefined")
-	if sold >= 2 and refined >= 1 then
-		return nil, nil
+	local grade = Inventory.stat("BenchGrade")
+	if grade >= 2 then
+		return nil
+	end
+	local function step(index: number, title: string, text: string, target: Vector3?): Step
+		return { index = index, title = title, text = text, target = target }
 	end
 	local plot = Inventory.myPlot()
 	if not plot then
-		return "Step on a green pad to claim your shop!", freePad()
+		return step(1, "Get your pawn shop", "Step on a green pad to claim a shop.", freePad())
 	end
 	local function spot(name: string): Vector3?
 		local anchor = plot:FindFirstChild(name)
@@ -66,20 +81,63 @@ local function currentStep(): (string?, Vector3?)
 	local garage = Config.Zones.garage.center
 	if sold == 0 then
 		if #Inventory.list(isOnShelf) > 0 then
-			return "A customer is checking your price...", nil
+			return step(3, "Wait for a customer", "Good price? A customer comes in and buys it!", nil)
 		elseif #Inventory.list(isFree) > 0 then
-			return "Sell your dirty item on the tablet, behind the counter!", spot("Tablet")
+			return step(
+				3,
+				"Sell it",
+				"Put it on your shelves with the tablet, behind the counter.",
+				spot("Tablet")
+			)
 		end
-		return "Smash a crate in the garage!", garage
+		return step(2, "Find something to sell", "Smash a crate in the garage. Big ones hold more!", garage)
 	elseif refined == 0 then
-		if #Inventory.list(isFreeAndDirty) > 0 then
-			return "Clean items are worth more. Wash one on your workbench!", spot("Workbench")
+		if #Inventory.list(isForBench) > 0 then
+			return step(
+				4,
+				"Clean a Common item",
+				"Clean items are worth more. Go to your workbench!",
+				spot("Workbench")
+			)
+		elseif #Inventory.list(isFreeAndDirty) > 0 then
+			return step(
+				4,
+				"Find a Common item",
+				"Your workbench is grade 1: it only cleans Common items for now.",
+				garage
+			)
 		end
-		return "Smash another crate, then wash what you find!", garage
-	elseif #Inventory.list(isFreeAndClean) > 0 then
-		return "Now sell it for a better price!", spot("Tablet")
+		return step(4, "Find a Common item", "Smash crates, then wash what you find.", garage)
+	elseif sold < 2 and #Inventory.list(isFreeAndClean) > 0 then
+		return step(5, "Sell the clean item", "Same item, better price!", spot("Tablet"))
+	elseif #Inventory.list(function(item)
+		return item.equipped ~= nil
+	end) == 0 then
+		if #Inventory.list(isFree) == 0 then
+			return step(
+				6,
+				"Find an item to keep",
+				"Smash a crate: you will show this one in your shop.",
+				garage
+			)
+		end
+		return step(
+			6,
+			"Show an item on a pedestal",
+			"You get its bonus, and other players can see it.",
+			spot("Pedestal1")
+		)
 	end
-	return "Keep going: smash, wash, sell!", nil
+	local cost = Config.BenchGrades[2].cost
+	if Inventory.coins() < cost then
+		return step(
+			7,
+			`Save {Format.coins(cost)}`,
+			"Grade 2 lets your workbench clean Uncommon items. Smash, wash, sell!",
+			nil
+		)
+	end
+	return step(7, "Upgrade your workbench", "Each grade cleans one more rarity.", spot("Workbench"))
 end
 
 local function benchPosition(): Vector3?
@@ -89,16 +147,26 @@ local function benchPosition(): Vector3?
 end
 
 function Guide.start(gui: ScreenGui)
-	local banner = Ui.frame(gui, "Guide", UDim2.fromOffset(560, 52), Color3.fromRGB(74, 48, 118))
+	local banner = Ui.frame(gui, "Guide", UDim2.fromOffset(620, 74), Color3.fromRGB(74, 48, 118))
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.new(0.5, 0, 0, 10)
 	banner.Visible = false
 	Ui.corner(banner, 26)
 	Ui.outline(banner, 4)
 	Ui.autoScale(banner)
-	local label = Ui.text(banner, "", 22, C.goldLight, 3)
-	label.Size = UDim2.new(1, -30, 1, 0)
-	label.Position = UDim2.fromOffset(15, 0)
+	local badge = Ui.frame(banner, "Step", UDim2.fromOffset(62, 42), C.gold)
+	badge.Position = UDim2.fromOffset(14, 16)
+	Ui.corner(badge, 16)
+	Ui.outline(badge, 3)
+	local badgeText = Ui.text(badge, "", 22, C.white, 3)
+	local title = Ui.text(banner, "", 25, C.goldLight, 3)
+	title.Size = UDim2.new(1, -104, 0, 34)
+	title.Position = UDim2.fromOffset(90, 5)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local detail = Ui.text(banner, "", 18, C.white, 2.5)
+	detail.Size = UDim2.new(1, -104, 0, 30)
+	detail.Position = UDim2.fromOffset(90, 37)
+	detail.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Chemin lumineux du joueur vers l'objectif.
 	local target = Instance.new("Part")
@@ -136,14 +204,28 @@ function Guide.start(gui: ScreenGui)
 		elapsed = 0
 		-- Coins arrive avec la sauvegarde : avant, l'étape serait fausse.
 		local loaded = Players.LocalPlayer:GetAttribute("Coins") ~= nil
-		local text: string?, position: Vector3? = nil, nil
-		if Restore.isCarrying() then
-			text, position = "Put the item on your workbench!", benchPosition()
+		local current: Step? = nil
+		if Restore.isBusy() then
+			-- L'établi a ses propres explications.
+			current = nil
+		elseif Restore.isCarrying() then
+			current = {
+				index = 4,
+				title = "Put it on your workbench",
+				text = "Walk to the bench and press Clean.",
+				target = benchPosition(),
+			}
 		elseif loaded and Inventory.setting("guide") then
-			text, position = currentStep()
+			current = currentStep()
 		end
-		banner.Visible = text ~= nil
-		label.Text = text or ""
+		banner.Visible = current ~= nil
+		local position: Vector3? = nil
+		if current then
+			badgeText.Text = `{current.index}/{STEP_COUNT}`
+			title.Text = current.title
+			detail.Text = current.text
+			position = current.target
+		end
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if root and position and (root :: BasePart).Position ~= position then

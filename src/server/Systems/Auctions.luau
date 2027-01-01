@@ -1,5 +1,5 @@
 --!strict
--- Piliers : vente à prix fixe et enchères entre joueurs du même serveur.
+-- Étagères : vente à prix fixe et enchères entre joueurs du même serveur.
 -- Un échange se fait d'un bloc, sans attente entre le paiement et la remise de l'objet.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -150,7 +150,7 @@ local function findOffer(
 end
 
 local function buy(buyer: Player, sellerId: unknown, uid: unknown, price: unknown)
-	local seller, sellerData, item, buyerData = findOffer(buyer, sellerId, uid, "pedestal")
+	local seller, sellerData, item, buyerData = findOffer(buyer, sellerId, uid, "shelf")
 	if not seller or not sellerData or not item or not buyerData then
 		return
 	end

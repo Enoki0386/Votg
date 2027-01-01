@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Equipment = require(script.Parent.Equipment)
@@ -15,11 +16,13 @@ local PlayerData = require(script.Parent.PlayerData)
 
 type Crate = {
 	zoneId: string,
+	kindId: string,
 	model: Model,
 	position: Vector3,
 	health: number,
 	claimedBy: Player?,
 	lastHitAt: number,
+	damageBy: { [Player]: number },
 }
 
 local ZONE_MARGIN = 7
@@ -57,25 +60,27 @@ local function findSpot(zone: Types.Zone): Vector3?
 	return nil
 end
 
-local function buildModel(spot: Vector3, health: number): (Model, ProximityPrompt)
+local function buildModel(spot: Vector3, kindId: string): (Model, ProximityPrompt)
+	local kind = Config.CrateKinds[kindId]
 	local model = Instance.new("Model")
 	model.Name = "Crate"
 	local base = CFrame.new(spot + Vector3.new(0, FLOOR_HEIGHT, 0))
-		* CFrame.Angles(0, rng:NextNumber(0, math.pi / 2), 0)
-	local body = Toy.build(model, Toy.crate(), base, 1, true)[1]
+		* CFrame.Angles(0, math.pi + rng:NextNumber(-0.6, 0.6), 0) -- face à l'entrée
+	local body = Toy.build(model, Toy.Crates[kindId](), base, 1, true)[1]
 	body.Name = "Body"
 	model.PrimaryPart = body
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ObjectText = "Crate"
+	prompt.ObjectText = kind.name
 	prompt.ActionText = "Hit"
 	prompt.MaxActivationDistance = Config.CratePromptDistance
 	prompt.RequiresLineOfSight = false
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par Controllers/Prompts
 	prompt.Parent = body
 
-	model:SetAttribute("MaxHealth", health)
-	model:SetAttribute("Health", health)
+	model:SetAttribute("Kind", kindId)
+	model:SetAttribute("MaxHealth", kind.health)
+	model:SetAttribute("Health", kind.health)
 	return model, prompt
 end
 
@@ -89,11 +94,14 @@ local function canReach(player: Player, position: Vector3): boolean
 	return (root.Position - position).Magnitude <= Config.CrateMaxReach
 end
 
-local function open(player: Player, data: Types.PlayerSave, crate: Crate)
-	crates[crate.model] = nil
-	crate.model:Destroy()
+-- Plus grand nombre d'objets possible dans une caisse, bonus compris.
+local function maxLoot(kindId: string): number
+	return #Config.CrateKinds[kindId].lootCountWeights + 1
+end
 
-	local itemIds = Loot.rollCrate(crate.zoneId, random)
+local function reward(player: Player, data: Types.PlayerSave, crate: Crate)
+	local bonusChance = Pricing.totalEffect(data.inventory, "treasure")
+	local itemIds = Loot.rollCrate(crate.zoneId, crate.kindId, bonusChance, random)
 	data.cratesOpened += 1
 	local items: { Types.OwnedItem } = {}
 	for _, itemId in itemIds do
@@ -116,6 +124,22 @@ local function open(player: Player, data: Types.PlayerSave, crate: Crate)
 	Inventory.announce(player, discovered)
 end
 
+-- Coffre partagé : un tirage séparé pour chaque joueur qui a vraiment aidé. Sinon, seul l'ouvreur est servi.
+local function open(player: Player, crate: Crate)
+	crates[crate.model] = nil
+	crate.model:Destroy()
+	local kind = Config.CrateKinds[crate.kindId]
+	for helper, damage in crate.damageBy do
+		local data = PlayerData.get(helper)
+		if helper ~= player and not (kind.shared and damage >= kind.health * Config.CrateShareReward) then
+			continue
+		end
+		if data and Inventory.hasRoom(data, maxLoot(crate.kindId)) then
+			reward(helper, data, crate)
+		end
+	end
+end
+
 -- Renvoie true si ce coup a ouvert la caisse.
 local function onHit(player: Player, crate: Crate): boolean
 	local now = os.clock()
@@ -133,11 +157,17 @@ local function onHit(player: Player, crate: Crate): boolean
 	lastHitByPlayer[player] = now
 
 	local claimedBy = crate.claimedBy
-	if claimedBy and claimedBy ~= player and now - crate.lastHitAt < Config.CrateClaimSeconds then
+	local shared = Config.CrateKinds[crate.kindId].shared
+	if
+		not shared
+		and claimedBy
+		and claimedBy ~= player
+		and now - crate.lastHitAt < Config.CrateClaimSeconds
+	then
 		Net.get("Notify"):FireClient(player, `{claimedBy.DisplayName} is already opening this crate.`)
 		return false
 	end
-	if not Inventory.hasRoom(data, #Config.Zones[crate.zoneId].lootCountWeights) then
+	if not Inventory.hasRoom(data, maxLoot(crate.kindId)) then
 		Net.get("Notify"):FireClient(player, "Your inventory is full.")
 		return false
 	end
@@ -146,12 +176,13 @@ local function onHit(player: Player, crate: Crate): boolean
 	crate.lastHitAt = now
 	local damage = math.min(Equipment.damage(data), crate.health)
 	crate.health -= damage
+	crate.damageBy[player] = (crate.damageBy[player] or 0) + damage
 	Net.get("CrateHit"):FireClient(player, crate.position, damage)
 	if crate.health > 0 then
 		crate.model:SetAttribute("Health", crate.health)
 		return false
 	end
-	open(player, data, crate)
+	open(player, crate)
 	return true
 end
 
@@ -163,14 +194,23 @@ local function spawnCrate(zoneId: string)
 		return
 	end
 
-	local model, prompt = buildModel(spot, zone.crateHealth)
+	local counts: { [string]: number } = {}
+	for _, other in crates do
+		if other.zoneId == zoneId then
+			counts[other.kindId] = (counts[other.kindId] or 0) + 1
+		end
+	end
+	local kindId = Loot.rollCrateKind(counts, random)
+	local model, prompt = buildModel(spot, kindId)
 	local crate: Crate = {
 		zoneId = zoneId,
+		kindId = kindId,
 		model = model,
 		position = spot,
-		health = zone.crateHealth,
+		health = Config.CrateKinds[kindId].health,
 		claimedBy = nil,
 		lastHitAt = 0,
+		damageBy = {},
 	}
 	crates[model] = crate
 	prompt.Triggered:Connect(function(player)
@@ -193,6 +233,7 @@ function Crates.init(folder: Folder)
 			if crate.claimedBy == player then
 				crate.claimedBy = nil
 			end
+			crate.damageBy[player] = nil
 		end
 	end)
 end

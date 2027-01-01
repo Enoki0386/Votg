@@ -167,7 +167,7 @@ local function total()
 end
 
 -- Prix fixe
-local uid = list(a, "pedestal", 60)
+local uid = list(a, "shelf", 60)
 call("BuyItem", b, 1, uid, 59)
 check(count(b) == 0 and saves[b].coins == 100, "achat à un autre prix que celui affiché")
 call("BuyItem", a, 1, uid, 60)
@@ -176,7 +176,7 @@ call("BuyItem", b, 1, uid, 60)
 check(count(a) == 0 and count(b) == 1 and saves[a].coins == 60 and saves[b].coins == 40, "achat")
 call("BuyItem", c, 1, uid, 60)
 check(count(c) == 0 and saves[c].coins == 200, "objet vendu deux fois")
-uid = list(a, "pedestal", 60)
+uid = list(a, "shelf", 60)
 call("BuyItem", b, 1, uid, 60)
 check(count(b) == 1 and count(a) == 1, "achat sans assez de pièces")
 saves[a].inventory[uid] = nil
@@ -229,5 +229,30 @@ end
 check(saves[a].inventory[uid].listing == nil and b.attributes.Coins == 40, "départ du vendeur")
 advance(200)
 check(count(a) == 1 and total() == 300, "enchère encore active après le départ")
+
+-- Objets équipés : un par pilier, échange sur un pilier occupé, pas d'objet en vente.
+load("Equipment").init()
+local data = saves[c]
+data.inventory = {
+	x = { id = "radio", level = 0 },
+	y = { id = "toaster", level = 0 },
+	z = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } },
+}
+call("EquipItem", c, "x", true)
+check(data.inventory.x.equipped == 1, "premier pilier libre")
+call("EquipItem", c, "y", true)
+check(data.inventory.y.equipped == 2, "pilier suivant")
+call("EquipItem", c, "y", true, 1)
+check(data.inventory.y.equipped == 1 and data.inventory.x.equipped == nil, "échange sur le pilier")
+for _, bad in { 0, 5, 1.5, 0 / 0 } do
+	call("EquipItem", c, "x", true, bad)
+end
+call("EquipItem", c, "z", true)
+check(
+	data.inventory.x.equipped == nil and data.inventory.z.equipped == nil,
+	"pilier invalide ou objet en vente"
+)
+call("EquipItem", c, "y", false)
+check(data.inventory.y.equipped == nil, "objet retiré")
 
 print("Échanges OK")

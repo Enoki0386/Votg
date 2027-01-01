@@ -1,10 +1,13 @@
 --!strict
--- Pose les objets en vente dans la boutique : étagères pour les PNJ, piliers pour les joueurs.
--- Les piliers portent aussi l'offre en attributs, lus par les clients pour acheter ou enchérir.
+-- Objets visibles dans la boutique : ceux en vente sur les étagères, ceux équipés sur les 4 piliers.
+-- Les étagères portent aussi l'offre en attributs, lus par les clients pour acheter ou enchérir.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -12,10 +15,10 @@ local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
 
-local SHELF_SCALE, PEDESTAL_SCALE = 0.6, 0.95
+local SHELF_SCALE, PEDESTAL_SCALE = 0.8, 0.95
 local C = Style.Color
 
-type Shown = { uid: string, level: number, model: Model, label: TextLabel, listing: Types.Listing }
+type Shown = { uid: string, level: number, model: Model, label: TextLabel, listing: Types.Listing? }
 
 local shown: { [BasePart]: Shown } = {}
 
@@ -33,9 +36,9 @@ local function buildTag(model: Model, adornee: BasePart, height: number, onShelf
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PriceTag"
 	gui.Adornee = adornee
-	gui.Size = if onShelf then UDim2.fromScale(4, 0.9) else UDim2.fromScale(7, 2.2)
+	gui.Size = if onShelf then UDim2.fromScale(6, 1.5) else UDim2.fromScale(8, 2.6)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = if onShelf then 45 else 90
+	gui.MaxDistance = if onShelf then 70 else 90
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -63,6 +66,24 @@ local function setOffer(anchor: BasePart, uid: string?, item: Types.OwnedItem?)
 	anchor:SetAttribute("Uid", uid)
 end
 
+-- Étincelles à la couleur de la rareté, à partir de Rare.
+local function addAura(part: BasePart, itemId: string)
+	local rarity = Config.Rarities[Items[itemId].rarity]
+	if rarity.order < Config.Rarities.Rare.order then
+		return
+	end
+	local aura = Instance.new("ParticleEmitter")
+	aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	aura.Color = ColorSequence.new(rarity.color, C.white)
+	aura.Size = NumberSequence.new(0.5, 0)
+	aura.Lifetime = NumberRange.new(0.8, 1.4)
+	aura.Speed = NumberRange.new(1, 3)
+	aura.SpreadAngle = Vector2.new(180, 180)
+	aura.LightEmission = 0.5
+	aura.Rate = 3 * (rarity.order - 2)
+	aura.Parent = part
+end
+
 local function clear(anchor: BasePart)
 	local current = shown[anchor]
 	if current then
@@ -71,26 +92,37 @@ local function clear(anchor: BasePart)
 	end
 end
 
-local function show(anchor: BasePart, uid: string, item: Types.OwnedItem, listing: Types.Listing)
+local function show(anchor: BasePart, uid: string, item: Types.OwnedItem)
+	local listing = item.listing
 	local current = shown[anchor]
 	if not current or current.uid ~= uid or current.level ~= item.level or current.listing ~= listing then
 		clear(anchor)
-		local onShelf = listing.kind == "shelf"
+		local onShelf = listing ~= nil
 		local model = Instance.new("Model")
-		model.Name = "ForSale"
+		model.Name = if onShelf then "ForSale" else "Equipped"
 		local top = anchor.CFrame * CFrame.new(0, anchor.Size.Y / 2, 0)
-		Toy.build(model, Toy.item(item.id, item.level), top, if onShelf then SHELF_SCALE else PEDESTAL_SCALE)
+		local scale = if onShelf then SHELF_SCALE else PEDESTAL_SCALE
+		local parts = Toy.build(model, Toy.item(item.id, item.level), top, scale)
+		for _, part in parts do
+			part.CastShadow = false
+		end
 		local _, size = model:GetBoundingBox()
 		-- Sur une étagère, l'étiquette est collée au rebord, sous l'objet.
-		local height = if onShelf then -0.5 else anchor.Size.Y / 2 + size.Y + 1.5
+		local height = if onShelf then -0.9 else anchor.Size.Y / 2 + size.Y + 1.5
 		local label = buildTag(model, anchor, height, onShelf)
 		if onShelf then
 			(label.Parent :: BillboardGui).StudsOffset = Vector3.new(0, 0, 1.4)
+		else
+			addAura(parts[1], item.id)
+			label.TextColor3 = Config.Rarities[Items[item.id].rarity].color:Lerp(C.white, 0.35)
+			label.Text = `{Items[item.id].name}\n{Pricing.effectText(item.id, item.level)}`
 		end
 		model.Parent = anchor
 		shown[anchor] = { uid = uid, level = item.level, model = model, label = label, listing = listing }
 	end
-	shown[anchor].label.Text = tagText(listing)
+	if listing then
+		shown[anchor].label.Text = tagText(listing)
+	end
 end
 
 local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
@@ -98,8 +130,9 @@ local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
 	if data then
 		for uid, item in data.inventory do
 			if item.listing then
-				local slots = if item.listing.kind == "shelf" then shelves else pedestals
-				slots[item.listing.slot] = uid
+				shelves[item.listing.slot] = uid
+			elseif item.equipped then
+				pedestals[item.equipped] = uid
 			end
 		end
 	end
@@ -108,12 +141,12 @@ local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
 		for slot, anchor in group do
 			local uid = slots[slot]
 			local item = if data and uid then data.inventory[uid] else nil
-			if uid and item and item.listing then
-				show(anchor, uid, item, item.listing)
+			if uid and item then
+				show(anchor, uid, item)
 			else
 				clear(anchor)
 			end
-			if index == 2 then
+			if index == 1 then
 				setOffer(anchor, uid, item)
 			end
 		end
@@ -138,8 +171,9 @@ function Display.start()
 		while true do
 			task.wait(1)
 			for _, item in shown do
-				if item.listing.kind == "auction" then
-					item.label.Text = tagText(item.listing)
+				local listing = item.listing
+				if listing and listing.kind == "auction" then
+					item.label.Text = tagText(listing)
 				end
 			end
 		end

@@ -71,7 +71,11 @@ end
 -- Renvoie false si le joueur n'a pas encore de parcelle.
 function Teleport.toShop(): boolean
 	local plot = Inventory.myPlot()
-	local arrival = plot and plot:FindFirstChild("Arrival")
+	return plot ~= nil and Teleport.toPlot(plot)
+end
+
+function Teleport.toPlot(plot: Instance): boolean
+	local arrival = plot:FindFirstChild("Arrival")
 	if arrival and arrival:IsA("BasePart") then
 		go(arrival.CFrame)
 		return true

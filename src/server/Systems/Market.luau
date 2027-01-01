@@ -1,6 +1,7 @@
 --!strict
 -- Ventes aux clients PNJ. L'heure de vente est tirée à la mise en vente et sauvegardée :
 -- les objets continuent donc de partir quand le joueur est déconnecté.
+-- Un client n'entre que pour acheter ; les simples avis arrivent sur la tablette, sans visite.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -60,7 +61,14 @@ function Market.rollSellAt(data: Types.PlayerSave, item: Types.OwnedItem, price:
 	return os.time() + math.ceil(rng:NextNumber(low, high))
 end
 
-local function visit(plot: Plots.Plot, item: Types.OwnedItem, listing: Types.Listing, buys: boolean)
+local function visit(
+	player: Player,
+	plot: Plots.Plot,
+	uid: string,
+	item: Types.OwnedItem,
+	listing: Types.Listing,
+	buys: boolean
+)
 	local verdict = Pricing.verdict(item.id, item.level, listing.price)
 	local lines = if buys then BUY_LINES[verdict] else LOOK_LINES[verdict]
 	if not buys and item.level == 0 and verdict ~= "absurd" and rng:NextNumber() < 0.25 then
@@ -68,14 +76,25 @@ local function visit(plot: Plots.Plot, item: Types.OwnedItem, listing: Types.Lis
 	end
 	local info: Types.Visit = {
 		plot = plot.model.Name,
+		uid = uid,
 		slot = listing.slot,
 		itemId = item.id,
 		level = item.level,
+		price = listing.price,
 		text = pick(lines),
 		verdict = verdict,
 		buys = buys,
 	}
-	Net.get("ShopVisit"):FireAllClients(info)
+	if buys then
+		Net.get("ShopVisit"):FireAllClients(info)
+	else
+		Net.get("ShopVisit"):FireClient(player, info)
+	end
+end
+
+-- Ce que paie un client : le prix affiché, plus le bonus « Charm » des objets équipés.
+function Market.payment(data: Types.PlayerSave, price: number): number
+	return math.round(price * (1 + Pricing.totalEffect(data.inventory, "charm")))
 end
 
 local function complete(player: Player, uid: string, listing: Types.Listing)
@@ -88,27 +107,28 @@ local function complete(player: Player, uid: string, listing: Types.Listing)
 	data.inventory[uid] = nil
 	data.itemsSold += 1
 	player:SetAttribute("ItemsSold", data.itemsSold)
-	Wallet.add(player, data, listing.price)
+	local paid = Market.payment(data, listing.price)
+	Wallet.add(player, data, paid)
 	Inventory.sync(player, data)
-	Net.get("Notify"):FireClient(player, `{Items[item.id].name} sold for {Format.coins(listing.price)}!`)
+	Net.get("Notify"):FireClient(player, `{Items[item.id].name} sold for {Format.coins(paid)}!`)
 end
 
--- Achats arrivés à l'heure, puis de temps en temps un client qui regarde et donne son avis.
+-- Achats arrivés à l'heure, puis de temps en temps l'avis d'un passant sur un prix.
 local function update(player: Player, data: Types.PlayerSave)
 	local plot = Plots.of(player)
 	local now = os.time()
-	local waiting: { Types.OwnedItem } = {}
+	local waiting: { string } = {}
 	for uid, item in data.inventory do
 		local listing = item.listing
 		if listing and listing.kind == "shelf" and not buying[listing] then
 			if listing.sellAt and listing.sellAt <= now then
 				buying[listing] = true
 				if plot then
-					visit(plot, item, listing, true)
+					visit(player, plot, uid, item, listing, true)
 				end
 				task.delay(Config.VisitWalkSeconds, complete, player, uid, listing)
 			else
-				table.insert(waiting, item)
+				table.insert(waiting, uid)
 			end
 		end
 	end
@@ -120,11 +140,12 @@ local function update(player: Player, data: Types.PlayerSave)
 	local browseAt = nextBrowse[player]
 	if not browseAt then
 		-- Premier avis peu après la mise en vente.
-		nextBrowse[player] = os.clock() + 4
+		nextBrowse[player] = os.clock() + Config.FirstReviewSeconds
 	elseif os.clock() >= browseAt then
-		nextBrowse[player] = os.clock() + rng:NextNumber(Config.BrowseSeconds.min, Config.BrowseSeconds.max)
-		local item = waiting[rng:NextInteger(1, #waiting)]
-		visit(plot, item, item.listing :: Types.Listing, false)
+		nextBrowse[player] = os.clock() + rng:NextNumber(Config.ReviewSeconds.min, Config.ReviewSeconds.max)
+		local uid = waiting[rng:NextInteger(1, #waiting)]
+		local item = data.inventory[uid]
+		visit(player, plot, uid, item, item.listing :: Types.Listing, false)
 	end
 end
 
@@ -136,7 +157,7 @@ local function sellOffline(player: Player, data: Types.PlayerSave)
 		if listing and listing.kind == "shelf" and listing.sellAt and listing.sellAt <= now then
 			data.inventory[uid] = nil
 			count += 1
-			total += listing.price
+			total += Market.payment(data, listing.price)
 		end
 	end
 	if count > 0 then

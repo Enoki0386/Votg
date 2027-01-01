@@ -1,22 +1,24 @@
 --!strict
--- Fiche d'un objet au survol (ou au toucher) : rareté, état et valeur de base.
+-- Fiche d'un objet au survol (ou au toucher) : rareté, état, valeur de base et bonus une fois équipé.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(script.Parent.Ui)
 
 local C = Style.Color
-local WIDTH, HEIGHT, GAP = 250, 116, 12
+local WIDTH, HEIGHT, GAP = 290, 142, 12
 
 local gui: ScreenGui
 local box: Frame
 local nameLabel: TextLabel
 local stateLabel: TextLabel
 local valueLabel: TextLabel
+local effectLabel: TextLabel
 local owner: GuiObject?
 
 local ItemInfo = {}
@@ -30,7 +32,7 @@ local function line(y: number, height: number, size: number, color: Color3): Tex
 end
 
 function ItemInfo.start()
-	gui = Ui.screen("VotgItemInfo", 5)
+	gui = Ui.screen("VotgItemInfo", 12)
 	box = Ui.frame(gui, "ItemInfo", UDim2.fromOffset(WIDTH, HEIGHT), Color3.fromRGB(74, 48, 118))
 	box.Visible = false
 	Ui.corner(box, 18)
@@ -38,7 +40,8 @@ function ItemInfo.start()
 	Ui.autoScale(box)
 	nameLabel = line(8, 32, 25, C.white)
 	stateLabel = line(40, 24, 18, C.white)
-	valueLabel = line(68, 40, 28, C.goldLight)
+	valueLabel = line(68, 36, 26, C.goldLight)
+	effectLabel = line(106, 26, 16, C.blueLight)
 end
 
 function ItemInfo.hide()
@@ -65,6 +68,7 @@ local function show(card: GuiObject, item: Types.OwnedItem)
 	stateLabel.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 	stateLabel.TextColor3 = rarity.color:Lerp(C.white, 0.35)
 	valueLabel.Text = `Value: {Format.coins(def.value)}`
+	effectLabel.Text = Pricing.effectText(item.id, item.level)
 	box.Visible = true
 	place(card)
 end
