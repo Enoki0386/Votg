@@ -52,6 +52,17 @@ Style.Color = {
 	wall = rgb(255, 246, 226),
 }
 
+-- États d'un objet, par niveau d'affinage + 1.
+Style.Levels = {
+	{ name = "Dirty", color = Style.Color.woodDark },
+	{ name = "Clean", color = Style.Color.blue },
+	{ name = "Polished", color = Style.Color.purple },
+	{ name = "Restored", color = Style.Color.goldDark },
+}
+
+-- Couleur des conteneurs, dans l'ordre de Config.ContainerTiers.
+Style.Containers = { rgb(190, 104, 70), rgb(84, 142, 206), rgb(255, 196, 40) }
+
 -- Une couleur par boutique, dans l'ordre des parcelles : { claire, foncée }.
 Style.Shops = {
 	{ Style.Color.red, Style.Color.redDark },

@@ -3,21 +3,26 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerData = require(script.Parent.PlayerData)
 
 local CLAIM_REACH = 16
 
-type Plot = {
+export type Plot = {
 	model: Instance,
 	pad: BasePart,
 	claimDecor: { BasePart }, -- visible tant que la parcelle est libre
 	label: TextLabel,
 	billboard: BillboardGui,
 	owner: Player?,
+	floor: BasePart,
+	shelves: { BasePart },
+	pedestals: { BasePart },
 }
 
 local plots: { Plot } = {}
+local ownerCallbacks: { (plot: Plot, owner: Player?) -> () } = {}
 
 local Plots = {}
 
@@ -29,15 +34,33 @@ local function setOwner(plot: Plot, owner: Player?)
 		part.Transparency = if owner then 1 else 0
 	end
 	plot.billboard.Enabled = owner == nil
+	for _, callback in ownerCallbacks do
+		callback(plot, owner)
+	end
 end
 
-local function owns(player: Player): boolean
+function Plots.of(player: Player): Plot?
 	for _, plot in plots do
 		if plot.owner == player then
-			return true
+			return plot
 		end
 	end
-	return false
+	return nil
+end
+
+-- Le personnage est-il vivant et dans cette boutique (ou juste devant) ?
+function Plots.isAt(player: Player, plot: Plot): boolean
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health <= 0 or not root or not root:IsA("BasePart") then
+		return false
+	end
+	return (root.Position - plot.floor.Position).Magnitude <= Config.ShopReach
+end
+
+function Plots.onOwnerChanged(callback: (plot: Plot, owner: Player?) -> ())
+	table.insert(ownerCallbacks, callback)
 end
 
 local function onTouched(plot: Plot, part: BasePart)
@@ -48,7 +71,7 @@ local function onTouched(plot: Plot, part: BasePart)
 		or not character:IsA("Model")
 		or not player
 		or plot.owner
-		or owns(player)
+		or Plots.of(player)
 		or not PlayerData.get(player)
 	then
 		return
@@ -73,6 +96,14 @@ local function release(player: Player)
 	end
 end
 
+local function anchors(model: Instance, name: string, count: number): { BasePart }
+	local list: { BasePart } = {}
+	for slot = 1, count do
+		table.insert(list, model:WaitForChild(`{name}{slot}`) :: BasePart)
+	end
+	return list
+end
+
 function Plots.init(folder: Instance)
 	for _, model in folder:GetChildren() do
 		local pad = model:WaitForChild("ClaimPad") :: BasePart
@@ -90,6 +121,9 @@ function Plots.init(folder: Instance)
 			label = sign:FindFirstChild("Label", true) :: TextLabel,
 			billboard = pad:WaitForChild("Billboard") :: BillboardGui,
 			owner = nil,
+			floor = model:WaitForChild("Floor") :: BasePart,
+			shelves = anchors(model, "Shelf", Config.ShelvesPerPlot),
+			pedestals = anchors(model, "Pedestal", Config.PedestalsPerPlot),
 		}
 		table.insert(plots, plot)
 		pad.Touched:Connect(function(part)

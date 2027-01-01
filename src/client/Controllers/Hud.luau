@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
+local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
 local Teleport = require(script.Parent.Teleport)
 
@@ -108,11 +110,11 @@ function Hud.addTile(
 	Ui.clickable(plate, onActivated)
 end
 
-function Hud.start(): (ScreenGui, Frame)
+function Hud.start(): ScreenGui
 	local player = Players.LocalPlayer
 	local gui = Ui.screen("VotgHud", 0)
 
-	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 420))
+	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 490))
 	column.AnchorPoint = Vector2.new(0, 0.5)
 	column.Position = UDim2.new(0, 26, 0.5, 8)
 	Ui.autoScale(column)
@@ -122,6 +124,13 @@ function Hud.start(): (ScreenGui, Frame)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = column
 
+	local setCoins = addStat(column, "Coins", Toy.coin(), 0)
+	local function refreshCoins()
+		setCoins(Format.number(Inventory.coins()))
+	end
+	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
+	refreshCoins()
+
 	local setCrates = addStat(column, "Crates", Toy.crate(), 1)
 	local function refreshCrates()
 		local opened = player:GetAttribute("CratesOpened")
@@ -129,7 +138,13 @@ function Hud.start(): (ScreenGui, Frame)
 	end
 	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCrates)
 	refreshCrates()
-	addStat(column, "Damage", Toy.glove(), 2)(tostring(Config.BaseDamage))
+	local setDamage = addStat(column, "Damage", Toy.glove(), 2)
+	local function refreshDamage()
+		local damage = player:GetAttribute("Damage")
+		setDamage(tostring(if typeof(damage) == "number" then damage else Config.BaseDamage))
+	end
+	player:GetAttributeChangedSignal("Damage"):Connect(refreshDamage)
+	refreshDamage()
 
 	local showMessage = startMessages(gui)
 	Hud.addTile(column, "Shop", Toy.shopIcon(), { C.blueLight, C.blueDark }, 4, function()
@@ -138,9 +153,10 @@ function Hud.start(): (ScreenGui, Frame)
 		end
 	end)
 	Hud.addTile(column, "Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 5, Teleport.toSpawn)
+	Hud.addTile(column, "Auction", Toy.gavel(), { C.purple, C.purpleDark }, 6, Teleport.toAuction)
 
 	Net.get("Notify").OnClientEvent:Connect(showMessage)
-	return gui, column
+	return gui
 end
 
 return Hud

@@ -25,5 +25,6 @@ fetch lune lune-org/lune/releases/download/v0.10.4/lune-0.10.4-linux-x86_64.zip
 .tools/rojo sourcemap default.project.json -o sourcemap.json
 .tools/luau-lsp analyze --sourcemap=sourcemap.json --definitions=.tools/globalTypes.d.luau --ignore="vendor/**" src
 .tools/lune run tests/run.luau
+.tools/lune run tests/auctions.luau
 .tools/rojo build default.project.json -o build/VOTG.rbxl
 echo "OK"

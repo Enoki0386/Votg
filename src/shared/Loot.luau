@@ -43,14 +43,52 @@ local function itemsByRarity(zoneId: string): { { string } }
 	return list
 end
 
-function Loot.rollItem(zoneId: string, random: () -> number): string
+local function rollFrom(
+	zoneId: string,
+	random: () -> number,
+	weightOf: (rarity: Types.RarityId) -> number
+): string
 	local groups = itemsByRarity(zoneId)
 	local weights = {}
 	for _, group in groups do
-		table.insert(weights, Config.Rarities[Items[group[1]].rarity].weight)
+		table.insert(weights, weightOf(Items[group[1]].rarity))
 	end
 	local group = groups[Loot.pickWeighted(weights, random)]
 	return group[math.floor(random() * #group) + 1]
+end
+
+function Loot.rollItem(zoneId: string, random: () -> number): string
+	return rollFrom(zoneId, random, function(rarity)
+		return Config.Rarities[rarity].weight
+	end)
+end
+
+-- Chance d'obtenir cet objet à chaque tirage de caisse, entre 0 et 1.
+function Loot.chance(itemId: string): number
+	local def = Items[itemId]
+	local total, same = 0, 1
+	for _, group in itemsByRarity(def.zone) do
+		local rarity = Items[group[1]].rarity
+		total += Config.Rarities[rarity].weight
+		if rarity == def.rarity then
+			same = #group
+		end
+	end
+	return Config.Rarities[def.rarity].weight / total / same
+end
+
+function Loot.rollContainer(tier: Types.ContainerTier, zoneId: string, random: () -> number): { string }
+	local count = tier.minItems + math.floor(random() * (tier.maxItems - tier.minItems + 1))
+	local itemIds: { string } = {}
+	for _ = 1, count do
+		table.insert(
+			itemIds,
+			rollFrom(zoneId, random, function(rarity)
+				return tier.rarityWeights[rarity]
+			end)
+		)
+	end
+	return itemIds
 end
 
 function Loot.rollCrate(zoneId: string, random: () -> number): { string }
