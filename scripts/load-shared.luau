@@ -19,6 +19,9 @@ local function load(name)
 				Vector2 = roblox.Vector2,
 				Vector3 = roblox.Vector3,
 				Color3 = roblox.Color3,
+				CFrame = roblox.CFrame,
+				Instance = roblox.Instance,
+				Enum = roblox.Enum,
 			},
 		})
 		cache[name] = { chunk() }

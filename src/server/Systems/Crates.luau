@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
@@ -20,11 +21,8 @@ type Crate = {
 	lastHitAt: number,
 }
 
-local CRATE_SIZE = 4
 local ZONE_MARGIN = 7
 local FLOOR_HEIGHT = 0.4
-local WOOD = Color3.fromRGB(168, 122, 74)
-local TRIM = Color3.fromRGB(112, 76, 44)
 
 local rng = Random.new()
 local cratesFolder: Folder
@@ -61,36 +59,18 @@ end
 local function buildModel(spot: Vector3, health: number): (Model, ProximityPrompt)
 	local model = Instance.new("Model")
 	model.Name = "Crate"
-	local base = CFrame.new(spot + Vector3.new(0, FLOOR_HEIGHT + CRATE_SIZE / 2, 0))
+	local base = CFrame.new(spot + Vector3.new(0, FLOOR_HEIGHT, 0))
 		* CFrame.Angles(0, rng:NextNumber(0, math.pi / 2), 0)
-
-	local function add(name: string, size: Vector3, offset: Vector3, color: Color3): Part
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Anchored = true
-		part.Size = size
-		part.CFrame = base * CFrame.new(offset)
-		part.Color = color
-		part.Material = Enum.Material.WoodPlanks
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.Parent = model
-		return part
-	end
-
-	local body = add("Body", Vector3.one * CRATE_SIZE, Vector3.zero, WOOD)
+	local body = Toy.build(model, Toy.crate(), base, 1, true)[1]
+	body.Name = "Body"
 	model.PrimaryPart = body
-	local edge = CRATE_SIZE / 2 - 0.2
-	for _, x in { -edge, edge } do
-		for _, z in { -edge, edge } do
-			add("Trim", Vector3.new(0.7, CRATE_SIZE + 0.2, 0.7), Vector3.new(x, 0, z), TRIM)
-		end
-	end
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = "Crate"
 	prompt.ActionText = "Hit"
 	prompt.MaxActivationDistance = Config.CratePromptDistance
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par Controllers/Prompts
 	prompt.Parent = body
 
 	model:SetAttribute("MaxHealth", health)

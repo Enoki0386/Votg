@@ -6,21 +6,25 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Toy = require(ReplicatedStorage.Shared.Toy)
 local Ui = require(script.Parent.Parent.Ui)
 
-local FADE_SECONDS = 0.25
+local C = Style.Color
+
+local SLIDE_SECONDS = 0.35
 local LOADING_SECONDS = 0.8
 
 local Teleport = {}
 
 local busy = false
 local overlay: Frame
-local loadingLabel: TextLabel
 
-local function fade(transparency: number)
-	local info = TweenInfo.new(FADE_SECONDS)
-	TweenService:Create(overlay, info, { BackgroundTransparency = transparency }):Play()
-	local tween = TweenService:Create(loadingLabel, info, { TextTransparency = transparency })
+-- Le rideau descend, puis sort par le bas.
+local function slide(from: number, to: number, direction: Enum.EasingDirection)
+	overlay.Position = UDim2.fromScale(0, from)
+	local info = TweenInfo.new(SLIDE_SECONDS, Enum.EasingStyle.Quad, direction)
+	local tween = TweenService:Create(overlay, info, { Position = UDim2.fromScale(0, to) })
 	tween:Play()
 	tween.Completed:Wait()
 end
@@ -46,10 +50,10 @@ local function go(target: CFrame)
 	end
 	busy = true
 	overlay.Visible = true
-	fade(0)
+	slide(-1.05, 0, Enum.EasingDirection.Out)
 	move(target)
 	task.wait(LOADING_SECONDS)
-	fade(1)
+	slide(0, 1.05, Enum.EasingDirection.In)
 	overlay.Visible = false
 	busy = false
 end
@@ -72,21 +76,32 @@ function Teleport.toShop(): boolean
 end
 
 function Teleport.start()
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "VotgLoading"
-	gui.ResetOnSpawn = false
+	local gui = Ui.screen("VotgLoading", 10)
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 10
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	overlay = Ui.frame(gui, "Overlay", UDim2.fromScale(1, 1), Ui.Colors.panel)
-	overlay.BackgroundTransparency = 1
+	overlay = Ui.frame(gui, "Overlay", UDim2.fromScale(1, 1))
+	overlay.BackgroundTransparency = 0
 	overlay.Visible = false
-	loadingLabel = Ui.label(overlay, "Loading...", 32, Ui.Colors.text)
-	loadingLabel.Size = UDim2.fromScale(1, 1)
-	loadingLabel.TextTransparency = 1
+	overlay.Active = true
+	Ui.gradient(overlay, C.blueLight, C.blueDark)
+	for _, edge in { 0, 1 } do
+		local band = Ui.frame(overlay, "Edge", UDim2.new(1, 0, 0, 14), C.ink)
+		band.AnchorPoint = Vector2.new(0, 1 - edge)
+		band.Position = UDim2.fromScale(0, edge)
+	end
 
-	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local center = Ui.frame(overlay, "Center", UDim2.fromOffset(420, 330))
+	center.AnchorPoint = Vector2.new(0.5, 0.5)
+	center.Position = UDim2.fromScale(0.5, 0.5)
+	Ui.autoScale(center)
+	Ui.rays(center, C.white, 620)
+	local icon = Ui.icon(center, Toy.emblem(), UDim2.fromOffset(240, 240))
+	icon.AnchorPoint = Vector2.new(0.5, 0)
+	icon.Position = UDim2.fromScale(0.5, 0)
+	local label = Ui.text(center, "Loading...", 54, C.white, 5)
+	label.AnchorPoint = Vector2.new(0, 1)
+	label.Position = UDim2.fromScale(0, 1)
+	label.Size = UDim2.new(1, 0, 0, 80)
 end
 
 return Teleport

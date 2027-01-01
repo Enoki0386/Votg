@@ -4,8 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
+local ItemCard = require(script.Parent.Parent.ItemCard)
 local Ui = require(script.Parent.Parent.Ui)
+local Hud = require(script.Parent.Hud)
+
+local C = Style.Color
 
 type Entry = { uid: number, item: Types.OwnedItem, def: Types.ItemDef }
 
@@ -31,67 +37,86 @@ local function sortedEntries(inventory: Types.Inventory): { Entry }
 	return entries
 end
 
-local function addCard(parent: Instance, entry: Entry, layoutOrder: number)
-	local rarity = Config.Rarities[entry.def.rarity]
-	local card = Ui.frame(parent, "Card", UDim2.fromScale(1, 1), Ui.Colors.card)
-	card.LayoutOrder = layoutOrder
-	Ui.corner(card, 8)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = rarity.color
-	stroke.Thickness = 2
-	stroke.Parent = card
+function InventoryUI.start(gui: ScreenGui, column: Frame)
+	local holder = Ui.frame(gui, "Inventory", UDim2.fromOffset(736, 500))
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.52)
+	holder.Visible = false
+	holder.ZIndex = 5
+	Ui.autoScale(holder)
+	-- L'animation d'ouverture a son propre support, pour ne pas gêner l'adaptation à l'écran.
+	local content = Ui.frame(holder, "Content", UDim2.fromScale(1, 1))
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	content.Position = UDim2.fromScale(0.5, 0.5)
+	local scale = Instance.new("UIScale")
+	scale.Parent = content
 
-	local name = Ui.label(card, entry.def.name, 15, Ui.Colors.text)
-	name.Position = UDim2.fromOffset(6, 6)
-	name.Size = UDim2.new(1, -12, 0, 40)
-	local rarityLabel = Ui.label(card, rarity.name, 13, rarity.color)
-	rarityLabel.Position = UDim2.fromOffset(6, 48)
-	rarityLabel.Size = UDim2.new(1, -12, 0, 18)
-	local state = Ui.label(card, if entry.item.clean then "Clean" else "Dirty", 13, Ui.Colors.muted)
-	state.Position = UDim2.fromOffset(6, 68)
-	state.Size = UDim2.new(1, -12, 0, 18)
-end
-
-function InventoryUI.start(gui: ScreenGui)
-	local panel = Ui.frame(gui, "Inventory", UDim2.fromScale(0.9, 0.75), Ui.Colors.panel)
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Visible = false
+	local panel = Ui.frame(content, "Panel", UDim2.fromScale(1, 1))
+	panel.BackgroundTransparency = 0
 	panel.Active = true
-	panel.ZIndex = 2
-	Ui.corner(panel, 14)
-	Ui.padding(panel, 14)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(560, 440)
-	limit.Parent = panel
+	Ui.gradient(panel, C.blueLight, C.blueDark)
+	Ui.corner(panel, 28)
+	Ui.outline(panel, 6)
 
-	local title = Ui.label(panel, "Inventory", 22, Ui.Colors.text)
-	title.Size = UDim2.new(1, -56, 0, 40)
-	title.TextXAlignment = Enum.TextXAlignment.Left
+	-- Fond creusé où se posent les cartes.
+	local well = Ui.frame(panel, "Well", UDim2.new(1, -36, 1, -84), Color3.fromRGB(18, 74, 168))
+	well.Position = UDim2.fromOffset(18, 62)
+	Ui.corner(well, 20)
+	Ui.outline(well, 4)
 
-	local empty = Ui.label(panel, "Break crates in the Abandoned Garage to find items.", 16, Ui.Colors.muted)
-	empty.Position = UDim2.fromOffset(0, 50)
-	empty.Size = UDim2.new(1, 0, 1, -50)
+	-- Titre en étiquette penchée, qui déborde du panneau.
+	local title = Ui.plate(content, "Title", UDim2.fromOffset(250, 70), C.gold, C.goldDark, 20)
+	title.base.Position = UDim2.fromOffset(44, -24)
+	title.base.Rotation = -3
+	title.base.ZIndex = 3
+	local titleText = Ui.text(title.face, "Backpack", 38, C.white, 4)
+	titleText.Position = UDim2.fromOffset(58, 0)
+	titleText.Size = UDim2.new(1, -66, 1, 0)
+	titleText.ZIndex = 2
+	local icon = Ui.icon(title.base, Toy.backpack(), UDim2.fromOffset(100, 100))
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.new(0, 18, 0.5, -6)
+	icon.ZIndex = 4
+
+	local count = Ui.text(panel, "", 26)
+	count.AnchorPoint = Vector2.new(1, 0)
+	count.Position = UDim2.new(1, -74, 0, 14)
+	count.Size = UDim2.fromOffset(160, 38)
+	count.TextXAlignment = Enum.TextXAlignment.Right
+
+	local empty = Ui.frame(well, "Empty", UDim2.fromScale(1, 1))
+	local emptyIcon = Ui.icon(empty, Toy.crate(), UDim2.fromOffset(150, 150))
+	emptyIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	emptyIcon.Position = UDim2.new(0.5, 0, 0.5, -40)
+	local emptyText = Ui.text(empty, "Smash crates in the garage to fill your backpack!", 26)
+	emptyText.AnchorPoint = Vector2.new(0.5, 0)
+	emptyText.Position = UDim2.new(0.5, 0, 0.5, 44)
+	emptyText.Size = UDim2.fromOffset(480, 70)
 
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Position = UDim2.fromOffset(0, 50)
-	scroll.Size = UDim2.new(1, 0, 1, -50)
+	scroll.Position = UDim2.fromOffset(8, 8)
+	scroll.Size = UDim2.new(1, -16, 1, -16)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarThickness = 12
+	scroll.ScrollBarImageColor3 = C.gold
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.Parent = panel
+	scroll.Parent = well
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(118, 94)
-	grid.CellPadding = UDim2.fromOffset(10, 10)
+	grid.CellSize = UDim2.fromOffset(ItemCard.Width, ItemCard.Height)
+	grid.CellPadding = UDim2.fromOffset(10, 14)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = scroll
-	Ui.padding(scroll, 4)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 8)
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingBottom = UDim.new(0, 10)
+	padding.Parent = scroll
 
 	local inventory: Types.Inventory = {}
 	local function render()
-		if not panel.Visible then
+		if not holder.Visible then
 			return
 		end
 		for _, child in scroll:GetChildren() do
@@ -101,21 +126,27 @@ function InventoryUI.start(gui: ScreenGui)
 		end
 		local entries = sortedEntries(inventory)
 		for index, entry in entries do
-			addCard(scroll, entry, index)
+			ItemCard.new(scroll, entry.item.id, not entry.item.clean).LayoutOrder = index
 		end
-		title.Text = `Inventory ({#entries}/{Config.InventoryCapacity})`
+		count.Text = `{#entries}/{Config.InventoryCapacity}`
 		empty.Visible = #entries == 0
 	end
 
 	local function toggle()
-		panel.Visible = not panel.Visible
+		holder.Visible = not holder.Visible
 		render()
+		if holder.Visible then
+			Ui.pop(scale, 1)
+		end
 	end
 
-	local close = Ui.button(panel, "X", UDim2.fromOffset(44, 40), toggle)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.fromScale(1, 0)
-	Ui.button(gui:WaitForChild("Buttons"), "Inventory", UDim2.new(1, 0, 0, 46), toggle).LayoutOrder = 1
+	local close = Ui.plate(content, "Close", UDim2.fromOffset(60, 62), C.red, C.redDark, 18)
+	close.base.AnchorPoint = Vector2.new(0.5, 0.5)
+	close.base.Position = UDim2.new(1, -14, 0, 14)
+	close.base.ZIndex = 4
+	Ui.text(close.face, "X", 38, C.white, 4).ZIndex = 2
+	Ui.clickable(close, toggle)
+	Hud.addTile(column, "Items", Toy.backpack(), { C.goldLight, C.goldDark }, 3, toggle)
 
 	Net.get("InventoryChanged").OnClientEvent:Connect(function(newInventory: Types.Inventory)
 		inventory = newInventory
