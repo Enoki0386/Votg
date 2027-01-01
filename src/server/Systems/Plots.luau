@@ -11,6 +11,7 @@ local CLAIM_REACH = 16
 type Plot = {
 	model: Instance,
 	pad: BasePart,
+	claimDecor: { BasePart }, -- visible tant que la parcelle est libre
 	label: TextLabel,
 	billboard: BillboardGui,
 	owner: Player?,
@@ -23,8 +24,10 @@ local Plots = {}
 local function setOwner(plot: Plot, owner: Player?)
 	plot.owner = owner
 	plot.model:SetAttribute("OwnerUserId", if owner then owner.UserId else nil)
-	plot.label.Text = if owner then `{owner.DisplayName}'s Pawn Shop` else "Unclaimed"
-	plot.pad.Transparency = if owner then 1 else 0
+	plot.label.Text = if owner then `{owner.DisplayName}'s Pawn Shop` else "For Rent"
+	for _, part in plot.claimDecor do
+		part.Transparency = if owner then 1 else 0
+	end
 	plot.billboard.Enabled = owner == nil
 end
 
@@ -74,9 +77,16 @@ function Plots.init(folder: Instance)
 	for _, model in folder:GetChildren() do
 		local pad = model:WaitForChild("ClaimPad") :: BasePart
 		local sign = model:WaitForChild("Sign")
+		local claimDecor: { BasePart } = {}
+		for _, part in model:WaitForChild("ClaimDecor"):GetChildren() do
+			if part:IsA("BasePart") then
+				table.insert(claimDecor, part)
+			end
+		end
 		local plot: Plot = {
 			model = model,
 			pad = pad,
+			claimDecor = claimDecor,
 			label = sign:FindFirstChild("Label", true) :: TextLabel,
 			billboard = pad:WaitForChild("Billboard") :: BillboardGui,
 			owner = nil,

@@ -54,3 +54,9 @@ globals:
     any: true
   Vector3.yAxis:
     any: true
+  ColorSequence.new:
+    any: true
+  NumberSequence.new:
+    any: true
+  NumberSequenceKeypoint.new:
+    any: true

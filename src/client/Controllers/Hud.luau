@@ -1,29 +1,30 @@
 --!strict
--- Boutons, compteur de caisses, messages et annonce du butin.
+-- Compteurs, boutons de gauche et messages.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Toy = require(ReplicatedStorage.Shared.Toy)
 local Ui = require(script.Parent.Parent.Ui)
 local Teleport = require(script.Parent.Teleport)
 
-local MESSAGE_SECONDS = 3.5
-local MAX_MESSAGES = 5
+local C = Style.Color
+local MESSAGE_SECONDS = 3
+local MAX_MESSAGES = 4
+local TILE = 92
 
 local Hud = {}
 
-local function startMessages(gui: ScreenGui): (text: string, color: Color3) -> ()
-	local list = Ui.frame(gui, "Messages", UDim2.new(0.8, 0, 0, 220), Ui.Colors.panel)
-	list.BackgroundTransparency = 1
+local function startMessages(gui: ScreenGui): (text: string) -> ()
+	local list = Ui.frame(gui, "Messages", UDim2.fromOffset(620, 190))
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, 56)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(360, 220)
-	limit.Parent = list
+	list.Position = UDim2.fromScale(0.5, 0.1)
+	Ui.autoScale(list)
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 2)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = list
@@ -38,82 +39,108 @@ local function startMessages(gui: ScreenGui): (text: string, color: Color3) -> (
 		end
 	end
 
-	return function(text: string, color: Color3)
+	return function(text: string)
 		if #visible >= MAX_MESSAGES then
 			remove(visible[1])
 		end
 		nextOrder += 1
-		local label = Ui.label(list, text, 18, color)
+		local label = Ui.text(list, text, 28, C.white, 3.5)
 		label.LayoutOrder = nextOrder
-		label.Size = UDim2.new(1, 0, 0, 36)
-		label.BackgroundColor3 = Ui.Colors.panel
-		label.BackgroundTransparency = 0.15
-		Ui.corner(label, 8)
+		label.Size = UDim2.new(1, 0, 0, 40)
+		local scale = Instance.new("UIScale")
+		scale.Parent = label
+		Ui.pop(scale, 1)
 		table.insert(visible, label)
 		task.delay(MESSAGE_SECONDS, remove, label)
 	end
 end
 
-function Hud.start(): ScreenGui
-	local player = Players.LocalPlayer
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "VotgHud"
-	gui.ResetOnSpawn = false
-	-- Sans cela, un panneau peut recouvrir son propre contenu.
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = player:WaitForChild("PlayerGui")
-
-	local buttons = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 230), Ui.Colors.panel)
-	buttons.BackgroundTransparency = 1
-	buttons.AnchorPoint = Vector2.new(0, 0.5)
-	buttons.Position = UDim2.new(0, 12, 0.4, 0)
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = buttons
-
-	local counter = Ui.label(buttons, "Crates: 0", 16, Ui.Colors.text)
-	counter.Size = UDim2.new(1, 0, 0, 30)
-	counter.BackgroundColor3 = Ui.Colors.panel
-	counter.BackgroundTransparency = 0.15
-	Ui.corner(counter, 8)
-	local function refreshCounter()
-		local opened = player:GetAttribute("CratesOpened")
-		counter.Text = `Crates: {if typeof(opened) == "number" then opened else 0}`
+-- Compteur : pastille foncée, icône 3D qui déborde à gauche. Renvoie la fonction de mise à jour.
+local function addStat(
+	parent: Instance,
+	name: string,
+	icon: { Toy.Piece },
+	order: number
+): (text: string) -> ()
+	local pill = Ui.frame(parent, name, UDim2.fromOffset(122, 36), Color3.fromRGB(74, 48, 118))
+	pill.LayoutOrder = order
+	Ui.corner(pill, 18)
+	Ui.outline(pill, 4)
+	local view = Ui.icon(pill, icon, UDim2.fromOffset(50, 50))
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position = UDim2.new(0, 16, 0.5, -2)
+	view.ZIndex = 2
+	local label = Ui.text(pill, "", 23)
+	label.Position = UDim2.fromOffset(40, 0)
+	label.Size = UDim2.new(1, -46, 1, 0)
+	local scale = Instance.new("UIScale")
+	scale.Parent = pill
+	return function(text: string)
+		if label.Text == text then
+			return
+		end
+		label.Text = text
+		scale.Scale = 1.18
+		TweenService:Create(scale, Ui.Pop, { Scale = 1 }):Play()
 	end
-	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCounter)
-	refreshCounter()
+end
 
-	local damage = Ui.label(buttons, `Damage: {Config.BaseDamage}`, 16, Ui.Colors.text)
-	damage.Size = UDim2.new(1, 0, 0, 30)
-	damage.BackgroundColor3 = Ui.Colors.panel
-	damage.BackgroundTransparency = 0.15
-	damage.LayoutOrder = 0
-	Ui.corner(damage, 8)
+-- Gros bouton carré : icône 3D qui déborde en haut, nom en bas.
+function Hud.addTile(
+	parent: Instance,
+	name: string,
+	icon: { Toy.Piece },
+	colors: { Color3 },
+	order: number,
+	onActivated: () -> ()
+)
+	local plate = Ui.plate(parent, name, UDim2.fromOffset(TILE, TILE), colors[1], colors[2], 20)
+	plate.base.LayoutOrder = order
+	local view = Ui.icon(plate.face, icon, UDim2.fromOffset(88, 88))
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position = UDim2.new(0.5, 0, 0.5, -11)
+	view.ZIndex = 2
+	local label = Ui.text(plate.face, name, 24, C.white, 3.5)
+	label.AnchorPoint = Vector2.new(0.5, 1)
+	label.Position = UDim2.new(0.5, 0, 1, 5)
+	label.Size = UDim2.new(1, 20, 0, 28)
+	label.ZIndex = 3
+	Ui.clickable(plate, onActivated)
+end
+
+function Hud.start(): (ScreenGui, Frame)
+	local player = Players.LocalPlayer
+	local gui = Ui.screen("VotgHud", 0)
+
+	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 420))
+	column.AnchorPoint = Vector2.new(0, 0.5)
+	column.Position = UDim2.new(0, 26, 0.5, 8)
+	Ui.autoScale(column)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 17)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = column
+
+	local setCrates = addStat(column, "Crates", Toy.crate(), 1)
+	local function refreshCrates()
+		local opened = player:GetAttribute("CratesOpened")
+		setCrates(tostring(if typeof(opened) == "number" then opened else 0))
+	end
+	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCrates)
+	refreshCrates()
+	addStat(column, "Damage", Toy.glove(), 2)(tostring(Config.BaseDamage))
 
 	local showMessage = startMessages(gui)
-	local buttonSize = UDim2.new(1, 0, 0, 46)
-	Ui.button(buttons, "My Shop", buttonSize, function()
+	Hud.addTile(column, "Shop", Toy.shopIcon(), { C.blueLight, C.blueDark }, 4, function()
 		if not Teleport.toShop() then
-			showMessage("Claim a shop first: step on a green pad.", Ui.Colors.text)
+			showMessage("Step on a green pad to claim a shop first!")
 		end
-	end).LayoutOrder =
-		2
-	Ui.button(buttons, "Town Square", buttonSize, Teleport.toSpawn).LayoutOrder = 3
+	end)
+	Hud.addTile(column, "Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 5, Teleport.toSpawn)
 
-	Net.get("Notify").OnClientEvent:Connect(function(text: string)
-		showMessage(text, Ui.Colors.text)
-	end)
-	Net.get("CrateOpened").OnClientEvent:Connect(function(itemIds: { string })
-		for _, itemId in itemIds do
-			local def = Items[itemId]
-			if def then
-				local rarity = Config.Rarities[def.rarity]
-				showMessage(`{def.name} ({rarity.name})`, rarity.color)
-			end
-		end
-	end)
-	return gui
+	Net.get("Notify").OnClientEvent:Connect(showMessage)
+	return gui, column
 end
 
 return Hud

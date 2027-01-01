@@ -4,6 +4,7 @@ local load = require("../scripts/load-shared")
 local Config = load("Config")
 local Items = load("Items")
 local Loot = load("Loot")
+local Toy = load("Toy")
 
 local function check(condition, message)
 	if not condition then
@@ -24,6 +25,7 @@ check(Loot.pickWeighted({ 60, 30, 10 }, constant(0.999999)) == 3, "borne haute")
 for itemId, def in Items do
 	check(Config.Zones[def.zone] ~= nil, `{itemId} : zone inconnue`)
 	check(Config.Rarities[def.rarity] ~= nil, `{itemId} : rareté inconnue`)
+	check(Toy.Items[itemId] ~= nil and #Toy.Items[itemId]() > 0, `{itemId} : modèle 3D manquant`)
 end
 
 local seed = 12345

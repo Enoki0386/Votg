@@ -1,14 +1,23 @@
 --!strict
--- Petites briques d'interface partagées par les contrôleurs.
+-- Briques d'interface. Toute l'interface du jeu passe par ici : voir docs/DIRECTION-ARTISTIQUE.md.
+-- Les tailles en pixels sont pensées pour un écran de 720 de haut ; autoScale() adapte le reste.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Style = require(ReplicatedStorage.Shared.Style)
+local Toy = require(ReplicatedStorage.Shared.Toy)
+
+local C = Style.Color
+local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local POP = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+local LIP = 7 -- épaisseur du relief sous un bouton
+
+export type Plate = { base: Frame, face: Frame }
+
 local Ui = {}
 
-Ui.Colors = {
-	panel = Color3.fromRGB(34, 32, 42),
-	card = Color3.fromRGB(52, 49, 64),
-	button = Color3.fromRGB(176, 60, 52),
-	text = Color3.fromRGB(250, 246, 238),
-	muted = Color3.fromRGB(186, 180, 196),
-}
+Ui.Pop = POP
 
 function Ui.corner(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -16,54 +25,213 @@ function Ui.corner(parent: GuiObject, radius: number)
 	corner.Parent = parent
 end
 
-function Ui.padding(parent: GuiObject, pixels: number)
-	local padding = Instance.new("UIPadding")
-	local value = UDim.new(0, pixels)
-	padding.PaddingTop = value
-	padding.PaddingBottom = value
-	padding.PaddingLeft = value
-	padding.PaddingRight = value
-	padding.Parent = parent
+function Ui.outline(parent: GuiObject, thickness: number, color: Color3?)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color or C.ink
+	stroke.Thickness = thickness
+	stroke.Parent = parent
 end
 
-function Ui.frame(parent: Instance, name: string, size: UDim2, color: Color3): Frame
+function Ui.gradient(parent: GuiObject, top: Color3, bottom: Color3)
+	parent.BackgroundColor3 = C.white
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(top, bottom)
+	gradient.Rotation = 90
+	gradient.Parent = parent
+end
+
+function Ui.frame(parent: Instance, name: string, size: UDim2, color: Color3?): Frame
 	local frame = Instance.new("Frame")
 	frame.Name = name
 	frame.Size = size
-	frame.BackgroundColor3 = color
 	frame.BorderSizePixel = 0
+	if color then
+		frame.BackgroundColor3 = color
+	else
+		frame.BackgroundTransparency = 1
+	end
 	frame.Parent = parent
 	return frame
 end
 
-function Ui.label(parent: Instance, text: string, textSize: number, color: Color3): TextLabel
+-- Adapte un élément en pixels à la taille de l'écran (téléphone, PC, ultra-large).
+function Ui.autoScale(target: GuiObject): UIScale
+	local scale = Instance.new("UIScale")
+	local function refresh()
+		local camera = Workspace.CurrentCamera
+		if camera then
+			local view = camera.ViewportSize
+			scale.Scale = math.clamp(math.min(view.Y / 720, view.X / 1100), 0.6, 1.7)
+		end
+	end
+	local camera = Workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(refresh)
+	end
+	refresh()
+	scale.Parent = target
+	return scale
+end
+
+-- Texte blanc à gros contour foncé : la signature typographique du jeu.
+function Ui.text(parent: Instance, text: string, size: number, color: Color3?, stroke: number?): TextLabel
 	local label = Instance.new("TextLabel")
+	label.Name = "Text"
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Style.Font
 	label.Text = text
-	label.TextSize = textSize
-	label.TextColor3 = color
+	label.TextSize = size
+	label.TextColor3 = color or C.white
 	label.TextWrapped = true
 	label.Parent = parent
+	local outline = Instance.new("UIStroke")
+	outline.Color = C.ink
+	outline.Thickness = stroke or 3
+	outline.LineJoinMode = Enum.LineJoinMode.Round
+	outline.Parent = label
 	return label
 end
 
-function Ui.button(parent: Instance, text: string, size: UDim2, onActivated: () -> ()): TextButton
+-- Plaque en relief : contour foncé, tranche sombre en bas, reflet en haut.
+function Ui.plate(
+	parent: Instance,
+	name: string,
+	size: UDim2,
+	light: Color3,
+	dark: Color3,
+	radius: number
+): Plate
+	local base = Ui.frame(parent, name, size, dark)
+	Ui.corner(base, radius)
+	Ui.outline(base, 4)
+	local face = Ui.frame(base, "Face", UDim2.new(1, 0, 1, -LIP), light)
+	Ui.corner(face, radius)
+	local gloss = Ui.frame(face, "Gloss", UDim2.new(1, -10, 0.42, 0), C.white)
+	gloss.Position = UDim2.fromOffset(5, 4)
+	gloss.BackgroundTransparency = 0.74
+	Ui.corner(gloss, math.max(radius - 4, 4))
+	return { base = base, face = face }
+end
+
+-- Rend une plaque cliquable : elle grossit au survol et s'enfonce quand on appuie.
+function Ui.clickable(plate: Plate, onActivated: () -> ())
+	local scale = Instance.new("UIScale")
+	scale.Parent = plate.base
 	local button = Instance.new("TextButton")
-	button.Name = text
-	button.Size = size
-	button.BackgroundColor3 = Ui.Colors.button
-	button.BorderSizePixel = 0
-	button.Font = Enum.Font.GothamBold
-	button.Text = text
-	button.TextSize = 16
-	button.TextColor3 = Ui.Colors.text
-	button.Parent = parent
-	Ui.corner(button, 10)
+	button.Name = "Hit"
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromScale(1, 1)
+	button.ZIndex = 20
+	button.Parent = plate.base
+
+	local function pressed(down: boolean)
+		TweenService
+			:Create(plate.face, PRESS, { Position = UDim2.fromOffset(0, if down then LIP - 2 else 0) })
+			:Play()
+	end
+	local function grow(value: number)
+		TweenService:Create(scale, POP, { Scale = value }):Play()
+	end
+	button.MouseEnter:Connect(function()
+		grow(1.07)
+	end)
+	button.MouseLeave:Connect(function()
+		grow(1)
+		pressed(false)
+	end)
+	button.MouseButton1Down:Connect(function()
+		pressed(true)
+	end)
+	button.MouseButton1Up:Connect(function()
+		pressed(false)
+	end)
 	button.Activated:Connect(function()
 		onActivated()
 	end)
-	return button
+end
+
+-- Icône 3D d'un modèle jouet, cadrée automatiquement.
+function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): ViewportFrame
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Icon"
+	view.Size = size
+	view.BackgroundTransparency = 1
+	view.Ambient = Color3.fromRGB(190, 184, 210)
+	view.LightColor = Color3.fromRGB(255, 250, 235)
+	view.LightDirection = Vector3.new(0.5, -1, 0.9)
+
+	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, piece in pieces do
+		-- Boîte englobante de la pièce tournée.
+		local right, up, look = piece.cframe.RightVector, piece.cframe.UpVector, piece.cframe.LookVector
+		local half = Vector3.new(
+			math.abs(right.X) * piece.size.X + math.abs(up.X) * piece.size.Y + math.abs(look.X) * piece.size.Z,
+			math.abs(right.Y) * piece.size.X + math.abs(up.Y) * piece.size.Y + math.abs(look.Y) * piece.size.Z,
+			math.abs(right.Z) * piece.size.X + math.abs(up.Z) * piece.size.Y + math.abs(look.Z) * piece.size.Z
+		) / 2
+		low = low:Min(piece.cframe.Position - half)
+		high = high:Max(piece.cframe.Position + half)
+	end
+	Toy.build(view, pieces, CFrame.new())
+
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 20
+	local center = (low + high) / 2
+	local radius = math.max(high.Y - low.Y, high.X - low.X) / 2 * 1.16
+	local distance = radius / math.tan(math.rad(10)) + (high.Z - low.Z) / 2
+	camera.CFrame = CFrame.lookAt(center + Vector3.new(0.45, 0.32, -1).Unit * distance, center)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	view.Parent = parent
+	return view
+end
+
+-- Rayons qui tournent derrière une récompense.
+function Ui.rays(parent: Instance, color: Color3, size: number): Frame
+	local holder = Ui.frame(parent, "Rays", UDim2.fromOffset(size, size))
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.ZIndex = 0
+	local fadeOut = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	for index = 0, 7 do
+		local ray = Ui.frame(holder, "Ray", UDim2.new(0, size / 11, 1, 0), color)
+		ray.AnchorPoint = Vector2.new(0.5, 0.5)
+		ray.Position = UDim2.fromScale(0.5, 0.5)
+		ray.Rotation = index * 22.5
+		local gradient = Instance.new("UIGradient")
+		gradient.Transparency = fadeOut
+		gradient.Rotation = 90
+		gradient.Parent = ray
+	end
+	-- Pas de tween sur chaque rayon : seul le support tourne, et les enfants suivent.
+	TweenService:Create(holder, TweenInfo.new(8, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {
+		Rotation = 360,
+	}):Play()
+	return holder
+end
+
+-- Apparition « pop » : à appeler sur un UIScale.
+function Ui.pop(scale: UIScale, target: number)
+	scale.Scale = target * 0.4
+	TweenService:Create(scale, POP, { Scale = target }):Play()
+end
+
+function Ui.screen(name: string, order: number): ScreenGui
+	local gui = Instance.new("ScreenGui")
+	gui.Name = name
+	gui.ResetOnSpawn = false
+	-- Sans cela, un panneau peut recouvrir son propre contenu.
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.DisplayOrder = order
+	gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+	return gui
 end
 
 return Ui
