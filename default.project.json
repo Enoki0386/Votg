@@ -15,6 +15,7 @@
       "$properties": { "StreamingEnabled": false },
       "Map": { "$path": "assets/Map.rbxm" }
     },
+    "MaterialService": { "$properties": { "Use2022Materials": true } },
     "Lighting": {
       "$properties": {
         "Technology": "ShadowMap",
@@ -24,8 +25,8 @@
         "Ambient": [0.58, 0.56, 0.58],
         "OutdoorAmbient": [0.6, 0.59, 0.62],
         "ColorShift_Top": [0.08, 0.06, 0.02],
-        "EnvironmentDiffuseScale": 0.35,
-        "EnvironmentSpecularScale": 0.2,
+        "EnvironmentDiffuseScale": 0.5,
+        "EnvironmentSpecularScale": 0.6,
         "ShadowSoftness": 0.3,
         "GlobalShadows": true
       },

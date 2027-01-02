@@ -13,6 +13,7 @@ local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bids = require(script.Parent.Bids)
 local Inventory = require(script.Parent.Inventory)
+local Market = require(script.Parent.Market)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
 local Policy = require(script.Parent.Policy)
@@ -58,8 +59,15 @@ local function transfer(
 	notify(buyer, `You got the {name} for {Format.coins(price)}!`)
 end
 
-function Auctions.open(seller: Player, uid: string, listing: Types.Listing, itemId: string)
-	listing.endsAt = Workspace:GetServerTimeNow() + Config.AuctionSeconds
+-- Durée envoyée par un client : une de celles proposées, sinon la durée par défaut.
+function Auctions.minutes(wanted: unknown): number
+	return if typeof(wanted) == "number" and table.find(Config.AuctionMinutes, wanted)
+		then wanted
+		else Config.AuctionDefaultMinutes
+end
+
+function Auctions.open(seller: Player, uid: string, listing: Types.Listing, itemId: string, minutes: number)
+	listing.endsAt = Workspace:GetServerTimeNow() + minutes * 60
 	auctions[listing] = {
 		seller = seller,
 		uid = uid,
@@ -200,15 +208,33 @@ local function bid(buyer: Player, sellerId: unknown, uid: unknown, amount: unkno
 	publishTop(auction)
 end
 
+-- Le vendeur part sans offre : l'objet passe sur une étagère, où les clients l'achètent même en son absence.
+-- Sans étagère libre, il revient dans le sac.
+local function moveToShelf(player: Player, auction: Auction)
+	auctions[auction.listing] = nil
+	local data = PlayerData.get(player)
+	local item = data and data.inventory[auction.uid]
+	if not data or not item then
+		return
+	end
+	item.listing = nil
+	local slot = Inventory.freeSlot(data, "shelf")
+	if slot then
+		local price = Pricing.value(item.id, item.level)
+		local sellAt = Market.rollSellAt(data, item, price)
+		item.listing = { kind = "shelf", slot = slot, price = price, sellAt = sellAt }
+	end
+end
+
 local function onReleasing(player: Player)
 	for listing, auction in auctions do
 		if auction.seller == player then
-			Bids.release(auction.bids)
-			auctions[listing] = nil
-			local data = PlayerData.get(player)
-			local item = data and data.inventory[auction.uid]
-			if item then
-				item.listing = nil
+			-- Une offre est déjà là : l'enchère se conclut tout de suite.
+			if Bids.top(auction.bids) then
+				finish(auction)
+			end
+			if auctions[listing] then
+				moveToShelf(player, auction)
 			end
 		elseif Bids.drop(auction.bids, player) then
 			publishTop(auction)

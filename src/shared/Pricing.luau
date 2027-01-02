@@ -21,11 +21,33 @@ function Pricing.value(itemId: string, level: number): number
 	return math.round(Items[itemId].value * (1 + Pricing.bonus(level)))
 end
 
--- Prix de la prochaine étape, ou nil si l'objet est déjà au maximum.
-function Pricing.refineCost(itemId: string, level: number): number?
+-- Caisses à ouvrir en tout pour atteindre ce niveau de force : 3, 8, 16, 28...
+function Pricing.cratesFor(strength: number): number
+	local steps = strength - 1
+	return math.ceil(Config.StrengthCurve * steps * steps) + steps
+end
+
+function Pricing.strength(cratesOpened: number): number
+	local level = 1
+	while cratesOpened >= Pricing.cratesFor(level + 1) do
+		level += 1
+	end
+	return level
+end
+
+-- Dégâts d'un coup à ce niveau, sans objet ni pet.
+function Pricing.baseDamage(strength: number): number
+	return Config.BaseDamage * (1 + Config.StrengthStep * (strength - 1))
+end
+
+-- Prix de la prochaine étape, ou nil si l'objet est déjà au maximum. freeWashes : lavages offerts restants.
+function Pricing.refineCost(itemId: string, level: number, freeWashes: number?): number?
 	local nextStep = Config.Refinements[level + 1]
 	if not nextStep then
 		return nil
+	end
+	if level == 0 and (freeWashes or 0) > 0 then
+		return 0
 	end
 	return math.max(1, math.round(Items[itemId].value * nextStep.cost))
 end

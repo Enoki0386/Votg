@@ -12,6 +12,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
@@ -31,7 +32,7 @@ local SETTINGS = {
 
 local Menu = {}
 
--- Livre : tous les objets d'une zone. Les inconnus restent en silhouette.
+-- Livre : les objets d'une zone ou les pets, au choix avec les onglets de gauche. Les inconnus restent en silhouette.
 local function startBook(gui: ScreenGui): Window.Window
 	local zoneIds: { string } = {}
 	for zoneId in Config.Zones do
@@ -40,7 +41,7 @@ local function startBook(gui: ScreenGui): Window.Window
 	table.sort(zoneIds)
 	local zoneId = zoneIds[1]
 	local render: () -> ()
-	local window = Window.new(gui, "Item Book", Toy.book(), Vector2.new(890, 540), function()
+	local window = Window.new(gui, "Book", "book", Vector2.new(890, 540), function()
 		render()
 	end)
 	local count = Ui.text(window.panel, "", 24)
@@ -48,16 +49,42 @@ local function startBook(gui: ScreenGui): Window.Window
 	count.Position = UDim2.new(1, -74, 0, 14)
 	count.Size = UDim2.fromOffset(440, 38)
 	count.TextXAlignment = Enum.TextXAlignment.Right
-	local scroll = Ui.grid(window.well, Vector2.new(150, 196))
+	local showPets = false
+	local tabs: { [boolean]: Frame } = {}
+	for index, name in { "Items", "Pets" } do
+		local isPets = name == "Pets"
+		local plate = Ui.plate(window.well, name, UDim2.fromOffset(112, 104), C.purple, C.purpleDark, 18)
+		plate.base.Position = UDim2.fromOffset(12, 14 + (index - 1) * 118)
+		local icon = Ui.picture(plate.face, if isPets then "paw" else "crate", 54)
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 8)
+		local label = Ui.text(plate.face, name, 22, C.white, 3)
+		label.Position = UDim2.new(0, 0, 1, -32)
+		label.Size = UDim2.new(1, 0, 0, 26)
+		Ui.clickable(plate, function()
+			showPets = isPets
+			render()
+		end)
+		tabs[isPets] = plate.face
+	end
+	local page = Ui.frame(window.well, "Page", UDim2.new(1, -134, 1, 0))
+	page.Position = UDim2.fromOffset(134, 0)
+	local scroll = Ui.grid(page, Vector2.new(150, 196))
 
-	local function card(itemId: string, order: number)
-		local def = Items[itemId]
-		local rarity = Config.Rarities[def.rarity]
-		local known = Inventory.isDiscovered(itemId)
+	-- Une carte du livre. about : dernière ligne, quand l'objet ou le pet est connu.
+	local function card(
+		pieces: { Toy.Piece },
+		name: string,
+		rarityId: Types.RarityId,
+		known: boolean,
+		about: string,
+		order: number
+	)
+		local rarity = Config.Rarities[rarityId]
 		local color = if known then rarity.color else C.stone
-		local plate = Ui.plate(scroll, itemId, UDim2.fromScale(1, 1), color, color:Lerp(C.ink, 0.4), 16)
+		local plate = Ui.plate(scroll, name, UDim2.fromScale(1, 1), color, color:Lerp(C.ink, 0.4), 16)
 		plate.base.LayoutOrder = order
-		local icon = Ui.icon(plate.face, Toy.item(itemId, 1), UDim2.fromOffset(106, 106))
+		local icon = Ui.icon(plate.face, pieces, UDim2.fromOffset(106, 106))
 		icon.AnchorPoint = Vector2.new(0.5, 0)
 		icon.Position = UDim2.new(0.5, 0, 0, 4)
 		if not known then
@@ -68,16 +95,9 @@ local function startBook(gui: ScreenGui): Window.Window
 			label.Position = UDim2.fromOffset(4, y)
 			label.Size = UDim2.new(1, -8, 0, 22)
 		end
-		line(if known then def.name else "???", 108, 18, C.white)
+		line(if known then name else "???", 108, 18, C.white)
 		line(rarity.name, 130, 15, rarity.color:Lerp(C.white, 0.5))
-		line(
-			if known
-				then `{Format.percent(Loot.chance(itemId))} - {Format.number(def.value)} coins`
-				else "Not found yet",
-			151,
-			14,
-			C.goldLight
-		)
+		line(about, 151, 14, C.goldLight)
 	end
 
 	render = function()
@@ -85,6 +105,21 @@ local function startBook(gui: ScreenGui): Window.Window
 			return
 		end
 		Ui.clear(scroll)
+		for isPets, face in tabs do
+			face.BackgroundColor3 = if isPets == showPets then C.goldLight else C.purple
+		end
+		if showPets then
+			local pets = Inventory.pets()
+			local owned = 0
+			for index, pet in Pets.List do
+				local known = pets[pet.id] ~= nil
+				owned += if known then 1 else 0
+				local about = `{Format.percent(pet.chance)} in the egg`
+				card(Toy.Pets[pet.id](), pet.name, pet.rarity, known, about, index)
+			end
+			count.Text = `Pets: {owned}/{#Pets.List}`
+			return
+		end
 		local itemIds: { string } = {}
 		local found = 0
 		for itemId, def in Items do
@@ -99,7 +134,12 @@ local function startBook(gui: ScreenGui): Window.Window
 			return Items[a].value < Items[b].value
 		end)
 		for index, itemId in itemIds do
-			card(itemId, index)
+			local def = Items[itemId]
+			local known = Inventory.isDiscovered(itemId)
+			local about = if known
+				then `{Format.percent(Loot.chance(itemId))} - {Format.number(def.value)} coins`
+				else "Not found yet"
+			card(Toy.item(itemId, 1), def.name, def.rarity, known, about, index)
 		end
 		count.Text = `{Config.Zones[zoneId].name}: {found}/{#itemIds}`
 	end
@@ -121,13 +161,14 @@ local function startBook(gui: ScreenGui): Window.Window
 		end
 	end
 	Inventory.onChanged(render)
+	Players.LocalPlayer:GetAttributeChangedSignal("Pets"):Connect(render)
 	return window
 end
 
 -- Objets équipés : un emplacement par pilier de la boutique.
 local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Window
 	local render: () -> ()
-	local window = Window.new(gui, "Equipped", Toy.glove(), Vector2.new(660, 400), function()
+	local window = Window.new(gui, "Equipped", "equip", Vector2.new(660, 400), function()
 		render()
 	end)
 	local row = Ui.frame(window.well, "Slots", UDim2.new(1, -24, 0, ItemCard.Height))
@@ -201,7 +242,7 @@ end
 -- Boutiques des autres joueurs, avec un bouton pour s'y rendre.
 local function startVisit(gui: ScreenGui): Window.Window
 	local render: () -> ()
-	local window = Window.new(gui, "Visit Shops", Toy.shopIcon(), Vector2.new(680, 480), function()
+	local window = Window.new(gui, "Visit Shops", "shop", Vector2.new(680, 480), function()
 		render()
 	end)
 	local scroll = Ui.grid(window.well, Vector2.new(596, 72))
@@ -275,7 +316,7 @@ local function startVisit(gui: ScreenGui): Window.Window
 end
 
 local function startSettings(gui: ScreenGui): Window.Window
-	local window = Window.new(gui, "Settings", Toy.gear(), Vector2.new(520, 360))
+	local window = Window.new(gui, "Settings", "gear", Vector2.new(520, 360))
 	for index, setting in SETTINGS do
 		local y = 20 + (index - 1) * 74
 		local label = Ui.text(window.well, setting.label, 25)
@@ -338,16 +379,9 @@ function Menu.start(gui: ScreenGui, backpack: Window.Window, pets: Window.Window
 			Ui.pop(stripScale, 1)
 		end
 	end
-	local main, mainLabel = Ui.round(
-		bar,
-		"Menu",
-		92,
-		{ C.purple, C.purpleDark },
-		Toy.star(2, 0.8, 0, 2, 0, C.gold),
-		function()
-			show(not strip.Visible)
-		end
-	)
+	local main, mainLabel = Ui.round(bar, "Menu", 92, { C.purple, C.purpleDark }, "menu", function()
+		show(not strip.Visible)
+	end)
 	setLabel = function(text)
 		mainLabel.Text = text
 	end
@@ -362,19 +396,19 @@ function Menu.start(gui: ScreenGui, backpack: Window.Window, pets: Window.Window
 		order: number,
 		name: string,
 		colors: { Color3 },
-		icon: { Toy.Piece },
+		icon: string,
 		target: Window.Window
 	): TextLabel
 		local holder, label = Ui.round(row, name, 74, colors, icon, target.toggle)
 		holder.LayoutOrder = order
 		return label
 	end
-	button(1, "Equipped", { C.orange, C.orangeDark }, Toy.glove(), startEquipped(gui, backpack))
-	button(2, "Pets", { C.teal, C.tealDark }, Toy.Pets.cat(), pets)
-	button(3, "Book", { C.pink, C.pinkDark }, Toy.book(), startBook(gui))
-	local count = button(4, "Backpack", { C.gold, C.goldDark }, Toy.backpack(), backpack)
-	button(5, "Visit", { C.blue, C.blueDark }, Toy.shopIcon(), startVisit(gui))
-	button(6, "Settings", { C.green, C.greenDark }, Toy.gear(), startSettings(gui))
+	button(1, "Equipped", { C.orange, C.orangeDark }, "equip", startEquipped(gui, backpack))
+	button(2, "Pets", { C.teal, C.tealDark }, "paw", pets)
+	button(3, "Book", { C.pink, C.pinkDark }, "book", startBook(gui))
+	local count = button(4, "Backpack", { C.gold, C.goldDark }, "bag", backpack)
+	button(5, "Visit", { C.blue, C.blueDark }, "shop", startVisit(gui))
+	button(6, "Settings", { C.green, C.greenDark }, "gear", startSettings(gui))
 	Inventory.onChanged(function()
 		count.Text = `Bag {#Inventory.list()}/{Config.InventoryCapacity}`
 	end)

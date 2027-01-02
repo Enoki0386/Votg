@@ -95,6 +95,15 @@ for _, zone in Config.Zones do
 	end
 end
 
+-- Force : elle monte avec les caisses, sans saut ni recul.
+check(Pricing.strength(0) == 1 and Pricing.baseDamage(1) == Config.BaseDamage, "force de départ")
+for level = 2, 40 do
+	local needed = Pricing.cratesFor(level)
+	check(Pricing.strength(needed) == level and Pricing.strength(needed - 1) == level - 1, `niveau {level}`)
+end
+check(Pricing.refineCost("toaster", 0, 1) == 0 and Pricing.refineCost("toaster", 0, 0) > 0, "lavages offerts")
+check(Pricing.refineCost("toaster", 1, 5) > 0, "seul le lavage est offert")
+
 -- Lots : revendre le contenu tel quel doit faire perdre des pièces, sinon l'argent est infini.
 for _, lot in Config.Lots do
 	local worth = 0

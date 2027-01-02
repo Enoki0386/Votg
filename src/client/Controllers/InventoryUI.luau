@@ -22,7 +22,7 @@ local InventoryUI = {}
 function InventoryUI.start(gui: ScreenGui): Window.Window
 	local selected: string? = nil
 	local render: () -> ()
-	local window = Window.new(gui, "Backpack", Toy.backpack(), Vector2.new(900, 520), function()
+	local window = Window.new(gui, "Backpack", "bag", Vector2.new(900, 520), function()
 		render()
 	end)
 

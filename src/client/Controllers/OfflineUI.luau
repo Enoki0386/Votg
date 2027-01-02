@@ -5,7 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Style)
-local Toy = require(ReplicatedStorage.Shared.Toy)
 local Ui = require(script.Parent.Parent.Ui)
 local Window = require(script.Parent.Parent.Window)
 
@@ -14,7 +13,7 @@ local C = Style.Color
 local OfflineUI = {}
 
 function OfflineUI.start(gui: ScreenGui)
-	local window = Window.new(gui, "Welcome!", Toy.coin(), Vector2.new(500, 330))
+	local window = Window.new(gui, "Welcome!", "coin", Vector2.new(500, 330))
 	local text = Ui.text(window.well, "", 26, C.white, 3)
 	text.Size = UDim2.new(1, -40, 0, 140)
 	text.Position = UDim2.fromOffset(20, 10)

@@ -14,6 +14,10 @@ export type PetDef = {
 	boosts: { [EffectId]: number }, -- 0,15 = +15 %
 }
 
+export type PassId = "tripleHatch" | "autoHatch"
+
+export type Pass = { id: number, name: string, text: string }
+
 export type BenchGrade = { rarity: RarityId, cost: number }
 
 export type Rarity = {
@@ -129,6 +133,7 @@ export type PlayerSave = {
 	cratesOpened: number,
 	itemsSold: number,
 	itemsRefined: number,
+	freeWashes: number, -- lavages offerts restants
 	nextItemUid: number,
 	inventory: Inventory,
 	discovered: { [string]: boolean }, -- objets déjà obtenus au moins une fois

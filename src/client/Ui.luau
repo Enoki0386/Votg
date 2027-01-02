@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
+local Glyph = require(script.Parent.Glyph)
 
 local C = Style.Color
 local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -14,6 +15,8 @@ local POP = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local LIP = 7 -- épaisseur du relief sous un bouton
 
 export type Plate = { base: Frame, face: Frame }
+-- Nom d'une icône de Glyph, ou pièces d'un modèle 3D.
+export type Picture = string | { Toy.Piece }
 
 local Ui = {}
 
@@ -121,7 +124,9 @@ function Ui.plate(
 end
 
 -- Rend une plaque cliquable : elle grossit au survol et s'enfonce quand on appuie.
-function Ui.clickable(plate: Plate, onActivated: () -> ())
+-- steady : plaque qui porte une icône 3D. La grossir obligerait à redessiner l'icône à chaque image, et la
+-- souris saccade : son contour s'illumine à la place.
+function Ui.clickable(plate: Plate, onActivated: () -> (), steady: boolean?)
 	local scale = Instance.new("UIScale")
 	scale.Parent = plate.base
 	local button = Instance.new("TextButton")
@@ -137,7 +142,14 @@ function Ui.clickable(plate: Plate, onActivated: () -> ())
 			:Create(plate.face, PRESS, { Position = UDim2.fromOffset(0, if down then LIP - 2 else 0) })
 			:Play()
 	end
+	local rim = plate.base:FindFirstChildOfClass("UIStroke")
 	local function grow(value: number)
+		if steady then
+			if rim then
+				rim.Color = if value > 1 then C.goldLight else C.ink
+			end
+			return
+		end
 		TweenService:Create(scale, POP, { Scale = value }):Play()
 	end
 	button.MouseEnter:Connect(function()
@@ -158,19 +170,19 @@ function Ui.clickable(plate: Plate, onActivated: () -> ())
 	end)
 end
 
--- Gros bouton rond : icône 3D qui déborde, nom écrit dessous. Renvoie l'étiquette, pour un compteur.
+-- Gros bouton rond : icône qui déborde, nom écrit dessous. Renvoie l'étiquette, pour un compteur.
 function Ui.round(
 	parent: Instance,
 	name: string,
 	diameter: number,
 	colors: { Color3 },
-	icon: { Toy.Piece },
+	icon: Picture,
 	onActivated: () -> ()
 ): (Frame, TextLabel)
 	local holder = Ui.frame(parent, name, UDim2.fromOffset(diameter, diameter))
 	local plate =
 		Ui.plate(holder, "Plate", UDim2.fromScale(1, 1), colors[1], colors[2], math.ceil(diameter / 2))
-	local view = Ui.icon(plate.face, icon, UDim2.fromScale(0.96, 0.96))
+	local view = Ui.picture(plate.face, icon, diameter * if typeof(icon) == "string" then 0.66 else 0.96)
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
 	view.Position = UDim2.fromScale(0.5, 0.44)
 	view.ZIndex = 2
@@ -316,7 +328,7 @@ function Ui.icon(
 		low = low:Min(piece.cframe.Position - half)
 		high = high:Max(piece.cframe.Position + half)
 	end
-	Toy.build(view, pieces, CFrame.new())
+	Toy.build(view, pieces, CFrame.new(), 1, false, true)
 
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 20
@@ -333,6 +345,14 @@ function Ui.icon(
 	view.CurrentCamera = camera
 	view.Parent = parent
 	return view, orbit
+end
+
+-- Icône plate (nom) ou modèle 3D (pièces), dans un carré de size pixels.
+function Ui.picture(parent: Instance, icon: Picture, size: number): GuiObject
+	if typeof(icon) == "string" then
+		return Glyph.new(parent, icon, UDim2.fromOffset(size, size))
+	end
+	return (Ui.icon(parent, icon, UDim2.fromOffset(size, size)))
 end
 
 -- Rayons qui tournent derrière une récompense.

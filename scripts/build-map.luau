@@ -28,6 +28,12 @@ local PLAZA_DIAMETER = 60
 -- Sols de l'île : béton pastel, bordures d'acier.
 local CONCRETE = C.stone:Lerp(C.wall, 0.55)
 local CONCRETE_ALT = C.stone:Lerp(C.wall, 0.42)
+-- Matières des teintes dérivées, propres à la carte.
+local M = Enum.Material
+Style.skin(M.Concrete, { CONCRETE, CONCRETE_ALT })
+local BLOSSOM, BLOSSOM_LIGHT = C.pinkDark:Lerp(C.pink, 0.6), C.pink:Lerp(C.white, 0.25)
+Style.skin(M.LeafyGrass, { BLOSSOM, BLOSSOM_LIGHT, C.leaf:Lerp(C.leafLight, 0.5), C.greenDark })
+Style.skin(M.Grass, { C.grassSide:Lerp(C.grass, 0.5) })
 
 -- Décor toujours identique d'une génération à l'autre.
 local seed = 7
@@ -52,7 +58,7 @@ local function addPart(parent, name, size, cframe, color, material, className)
 		Size = size,
 		CFrame = cframe,
 		Color = color,
-		Material = material or Enum.Material.SmoothPlastic,
+		Material = material or Style.materialOf(color),
 		TopSurface = Enum.SurfaceType.Smooth,
 		BottomSurface = Enum.SurfaceType.Smooth,
 	})
@@ -125,14 +131,14 @@ local function addTree(parent, x, z, scale)
 	local pieces = if roll < 0.45
 		then Toy.pine(C.leaf, C.leafLight)
 		elseif roll < 0.85 then Toy.tree(C.leaf, C.leafLight)
-		else Toy.tree(C.pinkDark:Lerp(C.pink, 0.6), C.pink:Lerp(C.white, 0.25))
+		else Toy.tree(BLOSSOM, BLOSSOM_LIGHT)
 	prop(parent, "Tree", pieces, at(x, 0, z, random(0, 360)), scale)
 	blocker(parent, Vector3.new(2, 12, 2) * scale, CFrame.new(x, 6 * scale, z))
 end
 
 local FLOWERS = { C.pink, C.white, C.gold, C.purple, C.red }
 local function addFlowers(parent, x, z, count, spread)
-	for _ = 1, math.ceil(count / 2) do
+	for _ = 1, math.ceil(count / 3) do
 		local color = FLOWERS[math.floor(random(1, #FLOWERS + 0.999))]
 		local cframe = at(x + random(-spread, spread), 0, z + random(-spread, spread), random(0, 360))
 		detail(parent, "Flower", Toy.flower(color), cframe, random(0.8, 1.3))
@@ -390,6 +396,9 @@ local function buildPlot(parent, index, origin)
 	local size = Config.PlotSize
 	local main, dark = Style.Shops[index][1], Style.Shops[index][2]
 
+	Style.skin(M.Concrete, { C.stone:Lerp(C.wall, 0.25), C.stone:Lerp(C.wall, 0.25):Lerp(C.wall, 0.45) })
+	Style.skin(M.Metal, { main:Lerp(C.wall, 0.78), main:Lerp(C.wall, 0.62) })
+
 	local function add(name, partSize, position, color, material)
 		return addPart(model, name, partSize, origin * CFrame.new(position), color, material)
 	end
@@ -592,7 +601,9 @@ local function buildPlot(parent, index, origin)
 	local awning = {}
 	for index = 1, 9 do
 		local color = if index % 2 == 1 then main else C.wall
-		table.insert(awning, Toy.box(6.1, 0.45, 6.6, (index - 5) * 6.1, 16.6, -12.8, color, -24))
+		local cloth = Toy.box(6.1, 0.45, 6.6, (index - 5) * 6.1, 16.6, -12.8, color, -24)
+		cloth.material = M.Fabric
+		table.insert(awning, cloth)
 	end
 	for _, x in { -27, -7.4, 7.4, 27 } do
 		table.insert(awning, Toy.box(0.5, 0.5, 6.4, x, 14.3, -12.2, steelDark, 32))
@@ -858,6 +869,11 @@ local function buildZone(parent, zoneId, zone)
 		C.blue:Lerp(C.wall, 0.55),
 		C.orange:Lerp(C.wall, 0.5),
 	}
+	Style.skin(M.Metal, { beam })
+	-- Tôles d'un hangar abandonné : rouillées par endroits.
+	for _, tint in sheets do
+		Style.skin(M.CorrodedMetal, { tint, tint:Lerp(C.stoneDark, 0.18) })
+	end
 	local function build(pieces, cframe, scale, collide)
 		return Toy.build(decor, pieces, origin * (cframe or CFrame.new()), scale, collide)
 	end
@@ -1324,6 +1340,8 @@ local function buildAuctionHouse(parent)
 	local sheet, sheetRib = C.purple:Lerp(C.wall, 0.6), C.purple:Lerp(C.wall, 0.4)
 	local steel, roof = C.stoneDark, C.dark:Lerp(C.stoneDark, 0.45)
 	local glass = Color3.fromRGB(255, 200, 100)
+	Style.skin(M.Brick, { brick, brickDark })
+	Style.skin(M.Metal, { sheet, sheetRib, roof })
 	local function decorate(pieces, cframe, scale, collide)
 		return Toy.build(decor, pieces, origin * (cframe or CFrame.new()), scale, collide)
 	end
@@ -1500,14 +1518,62 @@ for zoneId, zone in Config.Zones do
 end
 create("Folder", map, { Name = "Crates" })
 
--- Fluidité : les petites pièces ne projettent pas d'ombre, et le décor traversable est ignoré des rayons.
+-- Fluidité : seules les grosses pièces projettent une ombre, et le décor traversable est ignoré des rayons.
+-- Une pièce fine (moins de 1 stud sur deux axes) n'a pas d'ombre utile non plus.
+local function shades(size)
+	local long = math.max(size.X, size.Y, size.Z)
+	local short = math.min(size.X, size.Y, size.Z)
+	return long >= 6 and size.X + size.Y + size.Z - long - short >= 1.5
+end
+-- Un arbre : l'ombre de ses quatre plus gros blocs suffit. Les collines du bord n'en ont pas.
+for _, model in map:GetDescendants() do
+	if model:IsA("Model") and (model.Name == "Tree" or model.Name == "Hill") then
+		local parts = model:GetChildren()
+		table.sort(parts, function(a, b)
+			return a.Size.X * a.Size.Y * a.Size.Z > b.Size.X * b.Size.Y * b.Size.Z
+		end)
+		for index, part in parts do
+			part.CastShadow = model.Name == "Tree" and index <= 4
+		end
+	end
+end
 for _, part in map:GetDescendants() do
 	if part:IsA("BasePart") then
-		if math.max(part.Size.X, part.Size.Y, part.Size.Z) < 3 then
+		if not shades(part.Size) then
 			part.CastShadow = false
 		end
 		if not part.CanCollide then
 			part.CanQuery = false
+		end
+	end
+end
+
+-- Décor lointain : rangé par blocs que chaque client retire quand ils sont loin (Controllers/Culling).
+-- Seulement ce qu'on ne distingue plus à cette distance : plantes, cailloux, aménagement des boutiques.
+local CELL = 48
+local culled = create("Folder", map, { Name = "Culled" })
+local cells = {}
+local function cull(instance, position)
+	local x, z = math.floor(position.X / CELL), math.floor(position.Z / CELL)
+	local name = `{x}_{z}`
+	local cell = cells[name]
+	if not cell then
+		cell = create("Model", culled, { Name = name })
+		cell:SetAttribute("Center", Vector3.new((x + 0.5) * CELL, 0, (z + 0.5) * CELL))
+		cells[name] = cell
+	end
+	instance.Parent = cell
+end
+local SMALL = { Flower = true, Bush = true, Rock = true }
+for _, instance in map:GetDescendants() do
+	if instance:IsA("Model") and SMALL[instance.Name] then
+		cull(instance, instance:GetChildren()[1].CFrame.Position)
+	end
+end
+for _, plot in map.Plots:GetChildren() do
+	for _, part in plot.Decor:GetChildren() do
+		if part:IsA("BasePart") and math.max(part.Size.X, part.Size.Y, part.Size.Z) < 7 then
+			cull(part, part.CFrame.Position)
 		end
 	end
 end

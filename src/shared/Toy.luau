@@ -1,5 +1,5 @@
 --!strict
--- Modèles 3D low-poly construits en blocs, sans aucun asset importé.
+-- Modèles 3D low-poly construits en blocs, sans aucun asset importé. Textures : Style.materialOf.
 -- cyl() et ball() décrivent des formes rondes : facet() les taille en facettes au moment de construire.
 -- Servent au décor, aux objets exposés et aux icônes de l'interface. Le bas est à y = 0, la face vers -Z.
 local Style = require(script.Parent.Style)
@@ -70,6 +70,14 @@ local function cyl(
 		cframe *= CFrame.Angles(0, math.pi / 2, 0)
 	end
 	return { kind = "Cylinder", size = Vector3.new(h, d, d), cframe = cframe, color = color }
+end
+
+-- Impose une matière aux pièces qui n'en ont pas.
+local function skinned(material: Enum.Material, pieces: { Piece }): { Piece }
+	for _, piece in pieces do
+		piece.material = piece.material or material
+	end
+	return pieces
 end
 
 local function neon(piece: Piece): Piece
@@ -445,7 +453,7 @@ function Toy.ferry(): { Piece }
 				triangle(point(low, false), point(low, true), point(high, false), 0.3, 0, color),
 				triangle(point(low, true), point(high, true), point(high, false), 0.3, 0, color)
 			)
-			for _, piece in cloth do
+			for _, piece in skinned(Enum.Material.Fabric, cloth) do
 				piece.cframe = CFrame.Angles(0, -math.pi / 2, 0) * piece.cframe
 				table.insert(pieces, piece)
 			end
@@ -671,14 +679,14 @@ crates.crate = Toy.crate
 
 function crates.box()
 	local card, dark = rgb(222, 176, 120), rgb(184, 134, 84)
-	return {
+	return skinned(Enum.Material.Cardboard, {
 		box(3.6, 2.5, 3, 0, 1.25, 0, card),
 		box(3.7, 0.2, 0.9, 0, 2.5, 0, C.white),
 		box(0.9, 1, 3.1, 0, 2.05, 0, C.white),
 		box(3.5, 0.2, 1.5, 0, 2.75, -1.9, dark, 30),
 		box(3.5, 0.2, 1.5, 0, 2.75, 1.9, dark, -30),
 		box(1.2, 0.8, 0.1, -1, 0.9, -1.54, C.red),
-	}
+	})
 end
 
 -- Grande caisse : cerclée de métal, une fois et demie plus haute.
@@ -701,7 +709,7 @@ end
 -- Coffre-fort : porte ronde et molette.
 function crates.safe()
 	local steel, dark = rgb(108, 124, 168), rgb(74, 84, 124)
-	return {
+	local pieces = {
 		box(4, 4, 3.6, 0, 2.4, 0, steel),
 		box(4.3, 0.5, 3.9, 0, 4.35, 0, dark),
 		box(4.3, 0.5, 3.9, 0, 0.55, 0, dark),
@@ -714,11 +722,15 @@ function crates.safe()
 		box(0.8, 0.5, 0.8, -1.5, 0.2, 0, C.ink),
 		box(0.8, 0.5, 0.8, 1.5, 0.2, 0, C.ink),
 	}
+	pieces[4].material = Enum.Material.DiamondPlate
+	return skinned(Enum.Material.Metal, pieces)
 end
 
 -- Coffre au trésor : couvercle bombé, ferrures et serrure dorées.
+local CHEST_RED, CHEST_DARK = rgb(176, 62, 74), rgb(128, 38, 58)
+Style.skin(Enum.Material.WoodPlanks, { CHEST_RED, CHEST_DARK })
 function crates.chest()
-	local red, dark = rgb(176, 62, 74), rgb(128, 38, 58)
+	local red, dark = CHEST_RED, CHEST_DARK
 	local pieces = {
 		box(5.2, 2.4, 3.6, 0, 1.3, 0, red),
 		cyl("X", 3.6, 5.2, 0, 2.6, 0, red),
@@ -786,6 +798,7 @@ end
 -- Fontaine de récupération : un bassin de béton et trois vieux tuyaux. Largeur 13.
 function Toy.fountain(): { Piece }
 	local concrete, water = C.stone:Lerp(C.wall, 0.5), C.blueLight
+	Style.skin(Enum.Material.Concrete, { concrete })
 	local pieces = {
 		cyl("Y", 11.4, 0.5, 0, 0.9, 0, water),
 	}
@@ -884,7 +897,7 @@ function items.toaster()
 		rounded("Z", 3.5, 2.3, 2.4, 0.7, 0, 1.7, 0, C.red),
 		{
 			box(2.6, 0.2, 0.5, 0, 3.1, 0, C.ink),
-			box(2, 1.3, 0.4, 0, 3.5, 0, C.woodLight),
+			skinned(Enum.Material.Sand, { box(2, 1.3, 0.4, 0, 3.5, 0, C.woodLight) })[1],
 			box(1.7, 1, 0.5, 0, 3.55, 0, rgb(255, 226, 160)),
 			box(0.5, 0.35, 0.8, 2.1, 2.2, 0, C.ink),
 			cyl("Z", 0.7, 0.3, 0.9, 1.2, -1.25, C.white),
@@ -1033,13 +1046,61 @@ end
 
 Toy.Items = items
 
+-- Matière de la carrosserie de chaque objet, à la place de la tôle peinte.
+local M = Enum.Material
+local bodies: { [string]: Enum.Material } = {
+	old_tire = M.Rubber,
+	rusty_wrench = M.CorrodedMetal,
+	skateboard = M.Wood,
+	radio = M.Leather,
+	power_drill = M.Plastic,
+	electric_guitar = M.Wood,
+	film_camera = M.Leather,
+	arcade_cabinet = M.Wood,
+	jukebox = M.Wood,
+	gold_engine = M.Metal,
+}
+local PAINT = {
+	C.blue,
+	C.blueDark,
+	C.pink,
+	C.pinkDark,
+	C.red,
+	C.redDark,
+	C.purple,
+	C.purpleDark,
+	C.orange,
+	C.orangeDark,
+	C.teal,
+	C.tealDark,
+}
+local RUSTY: { [Enum.Material]: Enum.Material } = {
+	[M.Metal] = M.CorrodedMetal,
+	[M.DiamondPlate] = M.CorrodedMetal,
+	[M.Neon] = M.SmoothPlastic,
+}
+
+-- Fixe la matière de chaque pièce avant que l'état de l'objet change sa couleur.
+local function texture(itemId: string, pieces: { Piece })
+	local body = bodies[itemId]
+	for _, piece in pieces do
+		if not piece.material then
+			local material = Style.materialOf(piece.color)
+			local painted = material == M.SmoothPlastic and piece.color ~= C.white and piece.color ~= C.ink
+			piece.material = if body and (painted or table.find(PAINT, piece.color)) then body else material
+		end
+	end
+end
+
 -- Aspect d'un objet selon son niveau d'affinage : terne et brun, normal, brillant, puis éclatant.
 function Toy.item(itemId: string, level: number): { Piece }
 	local pieces = items[itemId]()
+	texture(itemId, pieces)
 	for _, piece in pieces do
 		if level == 0 then
+			-- Sale : terni, et le métal est rouillé.
 			piece.color = piece.color:Lerp(rgb(112, 84, 62), 0.5)
-			piece.material = nil
+			piece.material = RUSTY[piece.material :: Enum.Material] or piece.material
 		elseif level >= 2 then
 			piece.reflectance = if level == 2 then 0.12 else 0.2
 			if level >= 3 then
@@ -1197,19 +1258,19 @@ function Toy.bush(color: Color3): { Piece }
 end
 
 function Toy.flower(color: Color3): { Piece }
-	return {
+	return skinned(Enum.Material.SmoothPlastic, {
 		box(0.25, 1.5, 0.25, 0, 0.75, 0, C.greenDark),
 		box(1.2, 0.35, 1.2, 0, 1.5, 0, color),
 		box(1.2, 0.3, 1.2, 0, 1.5, 0, color, 0, 45),
 		box(0.5, 0.35, 0.5, 0, 1.75, 0, C.goldLight),
-	}
+	})
 end
 
 function Toy.rock(): { Piece }
-	return {
+	return skinned(Enum.Material.Rock, {
 		box(3.2, 2.6, 3, 0, 0.9, 0, C.stone, 18, 30, 12),
 		box(2, 1.7, 1.9, 1.9, 0.5, -0.8, C.stoneDark, 30, 10, 20),
-	}
+	})
 end
 
 -- Plot de chantier.
@@ -1579,6 +1640,12 @@ local pets: { [string]: () -> { Piece } } = {
 		}, star(0.55, 0.3, 0, 2.05, 2.9, C.goldLight, 0, 4, 0.45))
 	end,
 }
+-- Pelage : tissu sur tout le corps, sauf ce qui brille.
+for id, build in pets do
+	pets[id] = function()
+		return skinned(Enum.Material.Fabric, build())
+	end
+end
 Toy.Pets = pets
 
 -- Œuf à pets : coquille pastel à étoiles. Hauteur 7.
@@ -1608,18 +1675,27 @@ function Toy.nest(): { Piece }
 	for index = 0, 9 do
 		local angle = index * math.pi / 5
 		local x, z = math.cos(angle) * 3.3, math.sin(angle) * 3.3
-		table.insert(pieces, box(2.4, 0.35, 0.5, x, 2.85, z, C.goldLight, 0, 90 - index * 36, 14))
+		local straw = box(2.4, 0.35, 0.5, x, 2.85, z, C.goldLight, 0, 90 - index * 36, 14)
+		straw.material = Enum.Material.Wood
+		table.insert(pieces, straw)
 	end
 	return pieces
 end
 
 -- Crée les pièces ancrées dans parent. Sans collision par défaut : le décor ne doit jamais bloquer.
+local SHINY: { [Enum.Material]: boolean } = {
+	[Enum.Material.Metal] = true,
+	[Enum.Material.DiamondPlate] = true,
+	[Enum.Material.CorrodedMetal] = true,
+}
+
 function Toy.build(
 	parent: Instance,
 	pieces: { Piece },
 	origin: CFrame,
 	scale: number?,
-	collide: boolean?
+	collide: boolean?,
+	icon: boolean? -- icône d'interface : sans ciel à refléter, le métal y serait presque noir
 ): { Part }
 	local factor = scale or 1
 	local parts: { Part } = {}
@@ -1636,7 +1712,8 @@ function Toy.build(
 			* CFrame.new(piece.cframe.Position * factor)
 			* (piece.cframe - piece.cframe.Position)
 		part.Color = piece.color
-		part.Material = piece.material or Enum.Material.SmoothPlastic
+		local material = piece.material or Style.materialOf(piece.color)
+		part.Material = if icon and SHINY[material] then Enum.Material.SmoothPlastic else material
 		part.Transparency = piece.transparency or 0
 		part.Reflectance = piece.reflectance or 0
 		part.TopSurface = Enum.SurfaceType.Smooth

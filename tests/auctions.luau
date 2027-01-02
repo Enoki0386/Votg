@@ -79,7 +79,13 @@ local Policy = {
 		return tradeAllowed[player] == true
 	end,
 }
-local modules = { Net = Net, PlayerData = PlayerData, Plots = Plots, Policy = Policy }
+local passes = {}
+local Passes = {
+	has = function(player)
+		return passes[player] == true
+	end,
+}
+local modules = { Passes = Passes, Net = Net, PlayerData = PlayerData, Plots = Plots, Policy = Policy }
 local function load(name)
 	if modules[name] then
 		return modules[name]
@@ -121,6 +127,9 @@ local function load(name)
 				clock = function()
 					return clock
 				end,
+				time = function()
+					return serverTime
+				end,
 			},
 			task = {
 				spawn = function(callback)
@@ -150,8 +159,15 @@ local function newPlayer(id, coins)
 	end
 	players[id] = player
 	plots[player] = {}
-	saves[player] =
-		{ coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {}, pets = {} }
+	saves[player] = {
+		coins = coins,
+		itemsSold = 0,
+		nextItemUid = 1,
+		inventory = {},
+		discovered = {},
+		pets = {},
+		cratesOpened = 0,
+	}
 	return player
 end
 
@@ -179,7 +195,7 @@ local function list(seller, kind, price)
 	Inventory.give(seller, data, { { id = "radio", level = 1 } })
 	local listing = { kind = kind, slot = 1, price = price }
 	if kind == "auction" then
-		Auctions.open(seller, uid, listing, "radio")
+		Auctions.open(seller, uid, listing, "radio", Auctions.minutes(5))
 	end
 	data.inventory[uid].listing = listing
 	return uid, listing
@@ -248,7 +264,9 @@ check(total() == 300, "pièces créées ou perdues")
 
 -- Sans offre : retour dans le sac.
 uid, listing = list(a, "auction", 30)
-advance(121)
+advance(299)
+check(saves[a].inventory[uid].listing ~= nil, "enchère finie avant la durée choisie")
+advance(2)
 check(saves[a].inventory[uid].listing == nil and count(a) == 1, "objet invendu rendu")
 saves[a].inventory[uid] = nil
 
@@ -264,13 +282,38 @@ check(
 	"offre précédente reprise"
 )
 
--- Le vendeur part : objet gardé, pièces rendues, plus rien à acheter.
+-- Le vendeur part avec une offre : l'enchère se conclut tout de suite.
 for _, callback in releasing do
 	callback(a)
 end
-check(saves[a].inventory[uid].listing == nil and b.attributes.Coins == 40, "départ du vendeur")
-advance(200)
+check(
+	count(a) == 0 and b.attributes.Coins == 10 and saves[b].coins == 10,
+	"vente conclue au départ du vendeur"
+)
+check(total() == 300, "pièces créées ou perdues au départ du vendeur")
+
+-- Sans offre : l'objet passe sur une étagère, au prix moyen, et se vendra même hors ligne.
+uid, listing = list(a, "auction", 1)
+for _, callback in releasing do
+	callback(a)
+end
+local moved = saves[a].inventory[uid].listing
+check(
+	moved.kind == "shelf" and moved.price == loadShared("Pricing").value("radio", 1),
+	"passage en étagère"
+)
+check(moved.sellAt >= serverTime and moved.endsAt == nil, "heure de vente hors ligne")
+advance(4000)
 check(count(a) == 1 and total() == 300, "enchère encore active après le départ")
+check(Auctions.minutes(30) == 30 and Auctions.minutes(999) == 15 and Auctions.minutes("x") == 15, "durées")
+
+-- Au retour : vendu pendant l'absence, une seule fois.
+local before = saves[a].coins
+load("Market").init()
+loaded[#loaded](a, saves[a])
+check(count(a) == 0 and saves[a].coins == before + moved.price, "vente hors ligne")
+loaded[#loaded](a, saves[a])
+check(saves[a].coins == before + moved.price, "vente hors ligne payée deux fois")
 
 -- Une enchère occupe un pilier, une vente à prix fixe une étagère : les places ne se mélangent pas.
 local freeSlot = load("Inventory").freeSlot
@@ -318,32 +361,42 @@ load("PetShop").init({
 	end,
 })
 data.inventory, data.pets, data.coins = {}, {}, 1499
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 check(next(data.pets) == nil and data.coins == 1499, "œuf ouvert sans assez de pièces")
 data.coins, near = 10000, 500
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 check(next(data.pets) == nil and data.coins == 10000, "œuf ouvert de loin")
 near, roll = 5, 0
 call("EquipPet", c, "cat", true)
 check(next(data.pets) == nil, "pet non possédé équipé")
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 check(data.pets.cat == true and data.coins == 8500, "premier pet")
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 check(data.coins == 7300, "doublon remboursé en partie")
 roll = 0.31
-call("HatchEgg", c)
-check(c.attributes.Damage == 28 and c.attributes.Pets == "cat+,puppy+", "bonus de dégâts du pet")
+call("HatchEgg", c, 1)
+check(c.attributes.Damage == 11 and c.attributes.Pets == "cat+,puppy+", "bonus de dégâts du pet")
 roll = 0.61
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 roll = 1 -- NextNumber() peut renvoyer 1 : le dernier pet, sans erreur
-call("HatchEgg", c)
+call("HatchEgg", c, 1)
 check(data.pets.raccoon == true and data.pets.dragon == false, "pas de quatrième pet équipé")
 call("EquipPet", c, "dragon", true)
 check(data.pets.dragon == false, "quatrième pet refusé")
 call("EquipPet", c, "puppy", false)
 call("EquipPet", c, "dragon", true)
-check(data.pets.dragon == true and c.attributes.Damage == 38, "pet échangé, dégâts recalculés")
+check(data.pets.dragon == true and c.attributes.Damage == 15, "pet échangé, dégâts recalculés")
 call("EquipPet", c, "dragon", "oui")
 check(data.pets.dragon == true, "valeur invalide acceptée")
+
+-- Trois œufs : seulement avec le game pass, au triple du prix.
+data.coins, roll = 4500, 0
+call("HatchEgg", c, 3)
+call("HatchEgg", c, 2)
+call("HatchEgg", c, "3")
+check(data.coins == 4500, "trois œufs sans le game pass")
+passes[c] = true
+call("HatchEgg", c, 3)
+check(data.coins == 900, "trois doublons : 4 500 payés, 900 rendus")
 
 print("Échanges OK")

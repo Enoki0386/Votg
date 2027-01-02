@@ -66,7 +66,7 @@ function OfferUI.start(gui: ScreenGui)
 	local selected: string? = nil
 	local shownUid: string? = nil
 	local signature = ""
-	local window = Window.new(gui, "Shop", Toy.shopIcon(), Vector2.new(880, 520), nil, function()
+	local window = Window.new(gui, "Shop", "shop", Vector2.new(880, 520), nil, function()
 		plot = nil
 	end)
 

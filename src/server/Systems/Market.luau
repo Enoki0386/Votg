@@ -112,10 +112,13 @@ local function complete(player: Player, uid: string, listing: Types.Listing)
 	data.inventory[uid] = nil
 	data.itemsSold += 1
 	player:SetAttribute("ItemsSold", data.itemsSold)
-	local paid = Market.payment(data, listing.price)
+	local lucky = rng:NextNumber() < Config.LuckyBuyer.chance
+	local paid = Market.payment(data, listing.price) * (if lucky then Config.LuckyBuyer.scale else 1)
 	Wallet.add(player, data, paid)
 	Inventory.sync(player, data)
-	Net.get("Notify"):FireClient(player, `{Items[item.id].name} sold for {Format.coins(paid)}!`)
+	local text = `{Items[item.id].name} sold for {Format.coins(paid)}!`
+	Net.get("Notify")
+		:FireClient(player, if lucky then `LUCKY BUYER! x{Config.LuckyBuyer.scale}: {text}` else text)
 end
 
 -- Achats arrivés à l'heure, puis de temps en temps l'avis d'un passant sur un prix.
@@ -123,9 +126,17 @@ local function update(player: Player, data: Types.PlayerSave)
 	local plot = Plots.of(player)
 	local now = os.time()
 	local waiting: { string } = {}
+	-- Le vendeur est là : l'attente de chaque objet fond plus vite (appelé une fois par seconde).
+	local present = plot ~= nil and Plots.isInside(player, plot)
+	if player:GetAttribute("InShop") ~= present then
+		player:SetAttribute("InShop", present)
+	end
 	for uid, item in data.inventory do
 		local listing = item.listing
 		if listing and listing.kind == "shelf" and not buying[listing] then
+			if present and listing.sellAt then
+				listing.sellAt -= Config.PresenceSpeed - 1
+			end
 			if listing.sellAt and listing.sellAt <= now then
 				buying[listing] = true
 				if plot then

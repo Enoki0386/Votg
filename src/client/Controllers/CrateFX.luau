@@ -100,7 +100,7 @@ local function burst(position: Vector3, kindId: string)
 	end
 end
 
-local function showDamage(position: Vector3, damage: number)
+local function showDamage(position: Vector3, damage: number, critical: boolean)
 	local anchor = Instance.new("Part")
 	anchor.Anchored = true
 	anchor.CanCollide = false
@@ -110,15 +110,15 @@ local function showDamage(position: Vector3, damage: number)
 	anchor.Size = Vector3.one
 	anchor.Position = position + Vector3.new(math.random(-15, 15) / 10, 8, 0)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(4, 2)
+	gui.Size = if critical then UDim2.fromScale(7.5, 3.2) else UDim2.fromScale(4, 2)
 	gui.AlwaysOnTop = true
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Style.Font
-	label.Text = `-{damage}`
+	label.Text = if critical then `CRIT -{damage}!` else `-{damage}`
 	label.TextScaled = true
-	label.TextColor3 = C.goldLight
+	label.TextColor3 = if critical then C.red else C.goldLight
 	label.TextStrokeColor3 = C.ink
 	label.TextStrokeTransparency = 0
 	label.Parent = gui

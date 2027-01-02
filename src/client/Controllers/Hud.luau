@@ -7,8 +7,8 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
-local Toy = require(ReplicatedStorage.Shared.Toy)
 local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
 local Teleport = require(script.Parent.Teleport)
@@ -16,6 +16,7 @@ local Teleport = require(script.Parent.Teleport)
 local C = Style.Color
 local MESSAGE_SECONDS = 3
 local MAX_MESSAGES = 4
+local LEVEL_SECONDS = 1.8
 local BUTTON = 82
 
 local Hud = {}
@@ -59,11 +60,11 @@ local function startMessages(): (text: string) -> ()
 	end
 end
 
--- Compteur : pastille claire, icône 3D qui déborde à droite. Renvoie la fonction de mise à jour.
+-- Compteur : pastille claire, icône qui déborde à droite. Renvoie la fonction de mise à jour.
 local function addStat(
 	parent: Instance,
 	name: string,
-	icon: { Toy.Piece },
+	icon: string,
 	color: Color3,
 	order: number
 ): (text: string) -> ()
@@ -71,7 +72,7 @@ local function addStat(
 	pill.LayoutOrder = order
 	Ui.corner(pill, 20)
 	Ui.outline(pill, 4)
-	local view = Ui.icon(pill, icon, UDim2.fromOffset(54, 54))
+	local view = Ui.picture(pill, icon, 48)
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
 	view.Position = UDim2.new(1, -18, 0.5, -2)
 	view.ZIndex = 2
@@ -108,26 +109,53 @@ local function addColumn(gui: ScreenGui, name: string, size: Vector2, side: numb
 	return column
 end
 
+-- Niveau de force gagné : gros message au centre, avec les dégâts avant et après.
+local function startLevelUp()
+	local gui = Ui.screen("VotgLevelUp", 15)
+	local current = 0
+	Net.get("LevelUp").OnClientEvent:Connect(function(level: number, before: number, after: number)
+		current += 1
+		local mine = current
+		Ui.clear(gui)
+		local box = Ui.frame(gui, "LevelUp", UDim2.fromOffset(560, 150))
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		box.Position = UDim2.fromScale(0.5, 0.3)
+		local scale = Ui.autoScale(box)
+		local title = Ui.text(box, `LEVEL {level}!`, 64, C.goldLight, 5)
+		title.Size = UDim2.new(1, 0, 0, 80)
+		local detail = Ui.text(box, `Damage {before} > {after}`, 34, C.white, 4)
+		detail.Size = UDim2.new(1, 0, 0, 44)
+		detail.Position = UDim2.fromOffset(0, 82)
+		Ui.pop(scale, scale.Scale)
+		task.wait(LEVEL_SECONDS)
+		if current == mine then
+			box:Destroy()
+		end
+	end)
+end
+
 function Hud.start(): ScreenGui
 	local player = Players.LocalPlayer
 	local gui = Ui.screen("VotgHud", 0)
 
 	local stats = addColumn(gui, "Stats", Vector2.new(170, 160), 1, 14)
-	local setCoins = addStat(stats, "Coins", Toy.coin(), C.gold, 0)
+	local setCoins = addStat(stats, "Coins", "coin", C.gold, 0)
 	local function refreshCoins()
 		setCoins(Format.number(Inventory.coins()))
 	end
 	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
 	refreshCoins()
 
-	local setCrates = addStat(stats, "Crates", Toy.crate(), C.orange, 1)
+	-- Caisses : progression vers le prochain niveau de force.
+	local setCrates = addStat(stats, "Crates", "crate", C.orange, 1)
 	local function refreshCrates()
-		local opened = player:GetAttribute("CratesOpened")
-		setCrates(tostring(if typeof(opened) == "number" then opened else 0))
+		local opened = Inventory.stat("CratesOpened")
+		local nextLevel = Pricing.strength(opened) + 1
+		setCrates(`{opened}/{Pricing.cratesFor(nextLevel)}`)
 	end
 	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCrates)
 	refreshCrates()
-	local setDamage = addStat(stats, "Damage", Toy.glove(), C.red, 2)
+	local setDamage = addStat(stats, "Damage", "click", C.red, 2)
 	local function refreshDamage()
 		local damage = player:GetAttribute("Damage")
 		setDamage(tostring(if typeof(damage) == "number" then damage else Config.BaseDamage))
@@ -137,24 +165,19 @@ function Hud.start(): ScreenGui
 
 	local showMessage = startMessages()
 	local buttons = addColumn(gui, "Buttons", Vector2.new(BUTTON, 340), 0, 26)
-	local function addButton(
-		name: string,
-		icon: { Toy.Piece },
-		colors: { Color3 },
-		order: number,
-		go: () -> ()
-	)
+	local function addButton(name: string, icon: string, colors: { Color3 }, order: number, go: () -> ())
 		Ui.round(buttons, name, BUTTON, colors, icon, go).LayoutOrder = order
 	end
-	addButton("Shop", Toy.shopIcon(), { C.blue, C.blueDark }, 1, function()
+	addButton("Shop", "shop", { C.blue, C.blueDark }, 1, function()
 		if not Teleport.toShop() then
 			showMessage("Step on a green pad to claim a shop first!")
 		end
 	end)
-	addButton("Plaza", Toy.emblem(), { C.green, C.greenDark }, 2, Teleport.toSpawn)
-	addButton("Auction", Toy.gavel(), { C.purple, C.purpleDark }, 3, Teleport.toAuction)
+	addButton("Plaza", "pin", { C.green, C.greenDark }, 2, Teleport.toSpawn)
+	addButton("Auction", "gavel", { C.purple, C.purpleDark }, 3, Teleport.toAuction)
 
 	Net.get("Notify").OnClientEvent:Connect(showMessage)
+	startLevelUp()
 	return gui
 end
 

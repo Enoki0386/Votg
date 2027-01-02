@@ -21,6 +21,7 @@ local TEMPLATE: Types.PlayerSave = {
 	cratesOpened = 0,
 	itemsSold = 0,
 	itemsRefined = 0,
+	freeWashes = Config.FreeWashes,
 	nextItemUid = 1,
 	inventory = {},
 	discovered = {},
