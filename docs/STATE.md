@@ -1,14 +1,14 @@
 # État du projet VOTG
 
-**Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. Fusionnée (PR 6) et publiée le 2027-01-02 sur son jeu Roblox « Votg » existant. Produits Robux de la Royal Box : plus tard, à sa demande (« Coming soon! » en attendant).
+**Version actuelle : île 1 low-poly pastel** (2027-01-02, PR 8), validée par le propriétaire et publiée sur son jeu Roblox « Votg » (copie en ligne identique à la build, vérifiée). Essayée en solo sur PC ; pas sur téléphone ni à deux. Garage = entrepôt ouvert, auction house en usine avec un seul compte à rebours, logo lune + étoile, constellation par boutique, menu en une ligne, même corps carré pour tous, passants = amis. Produits Robux de la Royal Box : plus tard.
 
-**En cours : refonte low-poly pastel** (2027-01-02, branche `claude/project-thread-avpwwg`, PR 8). Style de l'essai accepté par le propriétaire. Île 1 refaite selon sa liste : logo lune + étoile, constellation par boutique, entrepôt abandonné ouvert (150 × 110), auction house en usine avec un seul compte à rebours, place, lampadaires et portique, menu en une ligne, icônes à plat, même corps carré pour tous (`Avatar.luau`), passants = amis (`Street.luau`). Pas publié sur Roblox. Ensuite : ciel gratuit du marketplace (à choisir avec lui), quai, bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
+**Ensuite** : ciel gratuit du marketplace (à choisir avec lui), quai, bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
 2. Partir de la branche par défaut (`claude/project-thread-ji5ufi`).
 3. Le jeu Roblox « Votg » est la référence. Avant de le remplacer, vérifier que personne ne l'a modifié dans Studio : Fichier > Télécharger une copie, puis comparer avec la dernière version livrée. Ces changements ne sont pas sur GitHub et seraient effacés.
-4. Coder, lancer `scripts/check.sh` une fois à la fin, essayer, puis publier sur le même jeu : Fichier > Publier sous > Votg (vignette de la place au disque jaune, pas la grille grise) > Votg > Écrire par dessus.
+4. Coder, lancer `scripts/check.sh` une fois à la fin, essayer, puis publier sur le même jeu : Fichier > Publier sous > Votg (pas la grille grise) > Votg > Écrire par dessus. Roblox refuse la publication si un collaborateur a le jeu ouvert (Création en équipe) : il doit le fermer.
 
 ## Ce qui marche
 - Parcelles, sauvegarde, sac, livre des objets, réglages, tutoriel en 7 étapes.
