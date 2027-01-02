@@ -4,7 +4,17 @@
 
 **Depuis, pas encore publié** (2027-01-02, demande du second collaborateur) : quai et bac au bout de l'avenue (`buildHarbor`, `Toy.ferry`), traversée vers World 2 à 32 500 pièces, écran du billet (`FerryUI.luau`), grand voilier (`Config.Ferry`, environ 1 h 10 de jeu actif selon `scripts/sim-ferry.py`). L'île 2 n'existe pas : le bac annonce le prix et ne prend rien. Ciel : « Cartoon Skybox » gratuit de @SixEightJake (modèle 528506487, choisi par Claude), images déclarées dans `default.project.json`. Ni ciel, ni quai, ni bac essayés en jeu.
 
-**Pets et œuf, pas encore publiés ni essayés en jeu par Claude** (2027-01-02, demande du second collaborateur) : 6 pets (`src/shared/Pets.luau`) tirés d'un œuf à 1 500 pièces, à gauche de la place (`buildEgg`, `Config.Egg`). Chances fixées par lui : 30, 30, 23, 12, 4 et 1 %, affichées dans l'écran de l'œuf (`EggUI.luau`). Doublon : 300 pièces rendues. 3 pets au plus suivent le joueur. Tirage et équipement : `PetShop.luau` (serveur) ; choix : `PetsUI.luau` (menu « Pets »). Modèles `Toy.Pets`, dessinés par chaque client (`PetFollow.luau`). Tous les bonus passent par `Pricing.boost` : argent des clients, dégâts, chance d'objets Rare et mieux (caisses seulement, jamais les lots ni la Royal Box), vitesse de frottage. **Avant de vendre la Royal Box en Robux** : ses objets se revendent en pièces, qui paient l'œuf ; vérifier si l'œuf devient un objet aléatoire payant indirect (PolicyService).
+**Pets et œuf** (publiés le 2027-01-02, demande du second collaborateur) : 6 pets (`src/shared/Pets.luau`) tirés d'un œuf à 1 500 pièces, à gauche de la place (`buildEgg`, `Config.Egg`). Chances fixées par lui : 30, 30, 23, 12, 4 et 1 %, affichées dans l'écran de l'œuf (`EggUI.luau`). Doublon : 300 pièces rendues. 3 pets au plus suivent le joueur. Tirage et équipement : `PetShop.luau` (serveur) ; choix : `PetsUI.luau` (menu « Pets »). Modèles `Toy.Pets`, dessinés par chaque client (`PetFollow.luau`). Tous les bonus passent par `Pricing.boost` : argent des clients, dégâts, chance d'objets Rare et mieux (caisses seulement, jamais les lots ni la Royal Box), vitesse de frottage. **Avant de vendre la Royal Box en Robux** : ses objets se revendent en pièces, qui paient l'œuf ; vérifier si l'œuf devient un objet aléatoire payant indirect (PolicyService).
+
+**Lot « modifs » (2027-01-02, liste du propriétaire), ni publié ni essayé dans Studio** :
+- Textures, icônes plates, prix gravés sur les étagères, étincelles de coup critique (10 %, ×3), écran LEVEL UP.
+- Force : `Pricing.strength` suit le nombre de caisses ouvertes, PV et paliers dans `Config`.
+- Présence : un joueur dans sa boutique vend 3 fois plus vite (`Config.PresenceSpeed`). Client chanceux : 6 %, paie double.
+- Enchères sur pilier : 5, 15, 30 ou 60 min au choix (`Config.AuctionMinutes`). Si le vendeur part, l'enchère se conclut ou l'objet passe sur une étagère et se vend hors ligne.
+- Auction house calée sur xh00, 15, 30, 45. Avis : 50 au plus. 10 premiers lavages gratuits.
+- Établi en 3 étapes (objet, action, nettoyage 3D), cadenas sur ce qui est bloqué, amélioration proposée sur place.
+- Œuf : « Hatch x3 » et « Auto » derrière deux game passes. **À faire par le propriétaire** : créer les 2 game passes, mettre leurs numéros dans `Config.Passes` (0 = verrouillé). Un pass lié à un tirage en pièces : revérifier PolicyService avant la vente.
+- À regarder en premier dans Studio : rendu des métaux (peut être sombre), fluidité (non mesurée), masquage du décor lointain.
 
 **Ensuite** : île 2 (thème à valider), Royal Chest par île (légendaire et mythique seulement).
 
