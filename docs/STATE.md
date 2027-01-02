@@ -2,7 +2,9 @@
 
 **Version actuelle : île 1 low-poly pastel** (2027-01-02, PR 8), validée par le propriétaire et publiée sur son jeu Roblox « Votg » (copie en ligne identique à la build, vérifiée). Essayée en solo sur PC ; pas sur téléphone ni à deux. Garage = entrepôt ouvert, auction house en usine avec un seul compte à rebours, logo lune + étoile, constellation par boutique, menu en une ligne, même corps carré pour tous, passants = amis. Produits Robux de la Royal Box : plus tard.
 
-**Ensuite** : ciel gratuit du marketplace (à choisir avec lui), quai, bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
+**Depuis, pas encore publié** (2027-01-02, demande du second collaborateur) : quai et bac au bout de l'avenue (`buildHarbor`, `Toy.ferry`), traversée vers World 2 à 32 500 pièces, écran du billet (`FerryUI.luau`), grand voilier (`Config.Ferry`, environ 1 h 10 de jeu actif selon `scripts/sim-ferry.py`). L'île 2 n'existe pas : le bac annonce le prix et ne prend rien. Ciel : « Cartoon Skybox » gratuit de @SixEightJake (modèle 528506487, choisi par Claude), images déclarées dans `default.project.json`. Ni ciel, ni quai, ni bac essayés en jeu.
+
+**Ensuite** : île 2 (thème à valider), Royal Chest par île (légendaire et mythique seulement).
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.

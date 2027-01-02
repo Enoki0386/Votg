@@ -19,6 +19,10 @@ local PLOT_GAP = 12
 local FIRST_PLOT_Z = 70
 local GROUND_SIZE = Vector3.new(252, 4, 594)
 local GROUND_CENTER = Vector3.new(0, -2, 89)
+-- Quai au bout de l'avenue, à l'opposé du garage.
+local BACK_EDGE = GROUND_CENTER.Z + GROUND_SIZE.Z / 2
+local PIER_HALF = 8
+local PIER_END = BACK_EDGE + 80
 local TILE = 18
 local PLAZA_DIAMETER = 60
 -- Sols de l'île : béton pastel, bordures d'acier.
@@ -182,7 +186,12 @@ local function buildGround(parent)
 	end
 	for _, side in { -1, 1 } do
 		border(Vector3.new(2, 60, GROUND_SIZE.Z), Vector3.new(side * halfX, 30, 0))
-		border(Vector3.new(GROUND_SIZE.X, 60, 2), Vector3.new(0, 30, side * halfZ))
+	end
+	border(Vector3.new(GROUND_SIZE.X, 60, 2), Vector3.new(0, 30, -halfZ))
+	-- Au fond, le mur s'ouvre sur le quai.
+	local width = halfX - PIER_HALF
+	for _, side in { -1, 1 } do
+		border(Vector3.new(width, 60, 2), Vector3.new(side * (PIER_HALF + width / 2), 30, halfZ))
 	end
 
 	-- Collines rondes et forêt sur le pourtour, hors des zones de jeu.
@@ -221,21 +230,17 @@ local function buildGround(parent)
 		end
 		z += 27
 	end
+	local function hill(x, z, size, height, color)
+		detail(decor, "Hill", { Toy.ball(size, height, size, 0, 0, 0, color) }, at(x, -1, z))
+	end
 	for x = -116, 116, 32 do
 		local color = greens[math.floor(random(1, 3.999))]
 		local size = random(38, 54)
-		detail(
-			decor,
-			"Hill",
-			{ Toy.ball(size, 34, size, 0, 0, 0, color) },
-			at(x, -1, GROUND_CENTER.Z + halfZ + 6)
-		)
-		detail(
-			decor,
-			"Hill",
-			{ Toy.ball(size, 42, size, 0, 0, 0, color) },
-			at(x, -1, GROUND_CENTER.Z - halfZ - 4)
-		)
+		-- Pas de colline devant le quai : on voit la mer.
+		if math.abs(x) > 45 then
+			hill(x, GROUND_CENTER.Z + halfZ + 6, size, 34, color)
+		end
+		hill(x, GROUND_CENTER.Z - halfZ - 4, size, 42, color)
 	end
 end
 
@@ -1191,6 +1196,95 @@ local function buildZone(parent, zoneId, zone)
 	end
 end
 
+-- Quai et bac de traversée vers l'île 2, au bout de l'avenue.
+local function buildHarbor(parent)
+	local model = create("Model", parent, { Name = "Harbor" })
+	local decor = create("Folder", model, { Name = "Decor" })
+	local avenueEnd = FIRST_PLOT_Z + (math.ceil(Config.PlotCount / 2) - 0.5) * (Config.PlotSize + PLOT_GAP)
+	buildPath(decor, "HarborPath", 0, avenueEnd + 23, BACK_EDGE - 2, 14)
+
+	-- Le tablier : des planches, sur des pieux.
+	local from, to = BACK_EDGE - 4, PIER_END
+	local deck = addPart(
+		decor,
+		"Deck",
+		Vector3.new(PIER_HALF * 2, 1, to - from),
+		CFrame.new(0, 0.1, (from + to) / 2),
+		C.wood
+	)
+	deck.CastShadow = false
+	for z = from + 2, to - 2, 4 do
+		addPart(
+			decor,
+			"Plank",
+			Vector3.new(PIER_HALF * 2 - 0.4, 0.1, 3.4),
+			CFrame.new(0, 0.62, z),
+			C.woodLight
+		).CastShadow =
+			false
+	end
+	for z = BACK_EDGE + 8, to, 12 do
+		for _, side in { -1, 1 } do
+			Toy.build(decor, { Toy.cyl("Y", 1.8, 9, side * PIER_HALF, -2.6, z, C.woodDark) }, CFrame.new())
+		end
+	end
+
+	-- Garde-corps, ouvert à la passerelle, à droite.
+	local boatZ = PIER_END - 22
+	local function rail(x, z1, z2)
+		local length, middle = z2 - z1, (z1 + z2) / 2
+		for z = z1, z2, length / math.ceil(length / 7) do
+			Toy.build(decor, {
+				Toy.box(0.7, 3.4, 0.7, x, 2.2, z, C.woodDark),
+				Toy.box(1, 0.4, 1, x, 4.1, z, C.gold),
+			}, CFrame.new())
+		end
+		addPart(decor, "Rope", Vector3.new(0.35, 0.35, length), CFrame.new(x, 3.2, middle), C.white).CastShadow =
+			false
+		blocker(decor, Vector3.new(0.6, 30, length), CFrame.new(x, 15, middle))
+	end
+	rail(-PIER_HALF + 0.4, BACK_EDGE, PIER_END - 0.4)
+	rail(PIER_HALF - 0.4, BACK_EDGE, boatZ - 1)
+	rail(PIER_HALF - 0.4, boatZ + 5, PIER_END - 0.4)
+	Toy.build(
+		decor,
+		{ Toy.box(PIER_HALF * 2 - 1, 0.35, 0.35, 0, 3.2, PIER_END - 0.4, C.white) },
+		CFrame.new()
+	)
+	blocker(decor, Vector3.new(PIER_HALF * 2, 30, 0.6), CFrame.new(0, 15, PIER_END - 0.4))
+
+	-- Le bac, amarré contre le quai. On ne monte à bord que par la traversée.
+	local boatX = PIER_HALF + 10.5
+	prop(decor, "Ferry", Toy.ferry(), CFrame.new(boatX, 0.6, boatZ), 1)
+	-- La lune du logo, en figure de proue.
+	local figurehead = CFrame.new(boatX, 0.2, boatZ - 25.5) * CFrame.Angles(0, math.pi / 2, 0)
+	prop(decor, "FerryLogo", Toy.emblem(), figurehead, 0.85)
+	blocker(decor, Vector3.new(0.6, 30, 7), CFrame.new(PIER_HALF + 0.2, 15, boatZ + 2))
+	Toy.build(decor, {
+		Toy.box(4.4, 0.4, 4.6, PIER_HALF + 1.2, 0.8, boatZ + 2, C.woodLight),
+		Toy.box(4.4, 0.3, 0.3, PIER_HALF + 1.2, 2.4, boatZ - 0.2, C.woodDark),
+		Toy.box(4.4, 0.3, 0.3, PIER_HALF + 1.2, 2.4, boatZ + 4.2, C.woodDark),
+	}, CFrame.new())
+
+	-- Lampadaires, marchandises, et des étoiles pour guider le bateau.
+	for _, side in { -1, 1 } do
+		prop(decor, "Lamp", Toy.lamp(C.blue), at(side * 10.5, 0, BACK_EDGE - 6, side * 90), 1, true)
+		addTree(decor, side * 24, BACK_EDGE - 10, 1.2)
+		addTree(decor, side * 40, BACK_EDGE - 6, 1.4)
+		addFlowers(decor, side * 15, BACK_EDGE - 14, 6, 4)
+	end
+	prop(decor, "Pallets", Toy.pallets(), at(-4.6, 0.6, PIER_END - 6, 20), 0.7, true)
+	prop(decor, "Barrel", Toy.barrel(C.orange, C.orangeDark), at(4.8, 0.6, PIER_END - 4, 0), 0.9, true)
+	prop(decor, "Barrel", Toy.barrel(C.pink, C.pinkDark), at(-5.4, 0.6, BACK_EDGE + 6, 0), 0.8, true)
+
+	local gangway =
+		addPart(model, "Gangway", Vector3.new(1, 1, 1), CFrame.new(PIER_HALF - 1, 3, boatZ + 2), C.white)
+	gangway.Transparency = 1
+	gangway.CanCollide = false
+	gangway.CanQuery = false
+	gangway.CastShadow = false
+end
+
 -- Auction house : ancienne usine fermée, retapée. Tout se passe dans l'écran ouvert depuis la porte.
 local function buildAuctionHouse(parent)
 	local model = create("Model", parent, { Name = "AuctionHouse" })
@@ -1370,6 +1464,7 @@ buildGround(map)
 buildPlaza(map)
 buildPlots(map)
 buildAuctionHouse(map)
+buildHarbor(map)
 local zones = create("Folder", map, { Name = "Zones" })
 for zoneId, zone in Config.Zones do
 	buildZone(zones, zoneId, zone)
