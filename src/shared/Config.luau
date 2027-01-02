@@ -147,6 +147,8 @@ local effects: { [Types.EffectId]: Types.Effect } = {
 }
 Config.Effects = effects
 Config.EquipSlots = 4
+-- Œuf à pets, sur la place. refund : pièces rendues quand le pet est déjà possédé.
+Config.Egg = { name = "Pet Egg", price = 1500, refund = 300, reach = 24 }
 Config.PetSlots = 3 -- pets qui suivent le joueur en même temps
 Config.EquipLevelBonus = 0.25 -- par niveau d'affinage
 local equipBoosts: { [Types.RarityId]: number } = {

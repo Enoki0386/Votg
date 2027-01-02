@@ -1,5 +1,5 @@
 --!strict
--- Écran des pets : une carte par pet, du Common au Mythic. Acheter, puis choisir ceux qui suivent le joueur.
+-- Écran des pets : une carte par pet, du Common au Mythic. Ils sortent de l'œuf de la place ; ici, on choisit ceux qui suivent le joueur.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,15 +13,10 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
 local Window = require(script.Parent.Parent.Window)
+local Teleport = require(script.Parent.Teleport)
 
 local C = Style.Color
 local CARD = Vector2.new(260, 208)
-local BOOSTS: { { id: Types.EffectId, text: string } } = {
-	{ id = "charm", text = "Money" },
-	{ id = "power", text = "Damage" },
-	{ id = "luck", text = "Luck" },
-	{ id = "wash", text = "Cleaning" },
-}
 
 local PetsUI = {}
 
@@ -43,15 +38,15 @@ local function addCard(parent: Instance, pet: Types.PetDef, order: number): (pet
 	line(pet.name, 14, 9, 23, C.white)
 	line(pet.rarity, 126, 36, 17, color:Lerp(C.white, 0.6))
 	local row = 0
-	for _, boost in BOOSTS do
-		local amount = pet.boosts[boost.id]
+	for _, effectId in Pets.Effects do
+		local amount = pet.boosts[effectId]
 		if amount then
-			line(`+{math.round(amount * 100)}% {boost.text}`, 126, 60 + row * 21, 17, C.white)
+			line(`+{math.round(amount * 100)}% {Pets.EffectNames[effectId]}`, 126, 60 + row * 21, 17, C.white)
 			row += 1
 		end
 	end
 
-	local owned, following = false, false
+	local following = false
 	local button = Ui.button(
 		plate.face,
 		"",
@@ -59,17 +54,15 @@ local function addCard(parent: Instance, pet: Types.PetDef, order: number): (pet
 		{ C.green, C.greenDark },
 		21,
 		function()
-			if owned then
-				Net.get("EquipPet"):FireServer(pet.id, not following)
-			else
-				Net.get("BuyPet"):FireServer(pet.id)
-			end
+			Net.get("EquipPet"):FireServer(pet.id, not following)
 		end
 	)
 	button.base.Position = UDim2.new(0, 12, 1, -54)
 
 	return function(pets)
-		owned, following = pets[pet.id] ~= nil, pets[pet.id] == true
+		local owned = pets[pet.id] ~= nil
+		following = pets[pet.id] == true
+		icon.ImageColor3 = if owned then C.white else Color3.new(0, 0, 0)
 		if following then
 			button.recolor({ C.red, C.redDark })
 			button.set("Unequip", true)
@@ -77,8 +70,7 @@ local function addCard(parent: Instance, pet: Types.PetDef, order: number): (pet
 			button.recolor({ C.blue, C.blueDark })
 			button.set("Equip", true)
 		else
-			button.recolor({ C.green, C.greenDark })
-			button.set(Format.coins(pet.price), Inventory.coins() >= pet.price)
+			button.set(`{Format.percent(pet.chance)} in the egg`, false)
 		end
 	end
 end
@@ -91,8 +83,21 @@ function PetsUI.start(gui: ScreenGui): Window.Window
 	local count = Ui.text(window.panel, "", 24)
 	count.AnchorPoint = Vector2.new(1, 0)
 	count.Position = UDim2.new(1, -74, 0, 14)
-	count.Size = UDim2.fromOffset(440, 38)
+	count.Size = UDim2.fromOffset(250, 38)
 	count.TextXAlignment = Enum.TextXAlignment.Right
+
+	local go = Ui.button(
+		window.panel,
+		"Go to the egg",
+		UDim2.fromOffset(190, 46),
+		{ C.green, C.greenDark },
+		22,
+		function()
+			window.close()
+			Teleport.toEgg()
+		end
+	)
+	go.base.Position = UDim2.new(1, -530, 0, 8)
 
 	local scroll = Ui.grid(window.well, CARD)
 	local cards: { (pets: Pets.Owned) -> () } = {}
@@ -110,9 +115,7 @@ function PetsUI.start(gui: ScreenGui): Window.Window
 		end
 		count.Text = `Following you: {#Pets.equipped(pets)}/{Config.PetSlots}`
 	end
-	for _, name in { "Pets", "Coins" } do
-		Players.LocalPlayer:GetAttributeChangedSignal(name):Connect(refresh)
-	end
+	Players.LocalPlayer:GetAttributeChangedSignal("Pets"):Connect(refresh)
 	return window
 end
 

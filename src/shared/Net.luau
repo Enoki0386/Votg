@@ -11,7 +11,8 @@ export type RemoteName =
 	| "OfflineSales" -- serveur -> client : nombre d'objets, pièces gagnées
 	| "Discovered" -- serveur -> client : { string } (objets obtenus pour la première fois)
 	| "EquipItem" -- client -> serveur : uid, équiper ou non
-	| "BuyPet" -- client -> serveur : id du pet
+	| "HatchEgg" -- client -> serveur
+	| "EggHatched" -- serveur -> client : id du pet, nouveau ou non
 	| "EquipPet" -- client -> serveur : id du pet, équiper ou non
 	| "UnlockStep" -- client -> serveur
 	| "SetSetting" -- client -> serveur : nom, valeur
@@ -35,7 +36,8 @@ local NAMES: { RemoteName } = {
 	"OfflineSales",
 	"Discovered",
 	"EquipItem",
-	"BuyPet",
+	"HatchEgg",
+	"EggHatched",
 	"EquipPet",
 	"UnlockStep",
 	"SetSetting",

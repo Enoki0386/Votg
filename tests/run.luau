@@ -183,14 +183,27 @@ check(Pricing.minBid({ price = 3, bidder = "A" }) == 4, "surenchère d'au moins 
 
 -- Pets : 2 Common puis un par rareté demandée, modèles, et argent jamais infini grâce à eux seuls.
 local rarities = {}
-local charms = {}
+local charms, allChances = {}, 0
 for index, pet in Pets.List do
 	table.insert(rarities, pet.rarity)
 	table.insert(charms, pet.boosts.charm or 0)
 	check(#Toy.Pets[pet.id]() > 0, `{pet.id} : modèle 3D manquant`)
-	check(index == 1 or pet.price > Pets.List[index - 1].price, `{pet.id} : prix dans le désordre`)
+	check(index == 1 or pet.chance <= Pets.List[index - 1].chance, `{pet.id} : chances dans le désordre`)
+	allChances += pet.chance
 end
 check(table.concat(rarities, " ") == "Common Common Uncommon Epic Legendary Mythic", "raretés des pets")
+check(math.abs(allChances - 1) < 1e-9, "les chances de l'œuf ne font pas 100 %")
+check(#Toy.egg() > 0 and Config.Egg.refund < Config.Egg.price, "œuf")
+local hatched = {}
+for _ = 1, DRAWS * 5 do
+	local pet = Pets.roll(random)
+	hatched[pet.id] = (hatched[pet.id] or 0) + 1
+end
+for _, pet in Pets.List do
+	local share = (hatched[pet.id] or 0) / (DRAWS * 5)
+	print(`{pet.name}: {string.format("%.1f", share * 100)} %`)
+	check(math.abs(share - pet.chance) < 0.006, `{pet.id} : chance réelle {share}`)
+end
 table.sort(charms, function(a, b)
 	return a > b
 end)
@@ -212,7 +225,7 @@ end
 local owned = { cat = true, puppy = false, dragon = true }
 check(Pets.encode(owned) == "cat+,puppy-,dragon+", "attribut des pets")
 check(Pets.encode(Pets.decode("cat+,puppy-,dragon+")) == "cat+,puppy-,dragon+", "attribut relu")
-check(next(Pets.decode(nil)) == nil and Pets.total(owned, "power") == 0.75, "bonus des pets équipés")
+check(next(Pets.decode(nil)) == nil and Pets.total(owned, "power") == 0.5, "bonus des pets équipés")
 
 -- Chance : +100 % double le poids des objets Rare et mieux.
 local function rareShare(luck)

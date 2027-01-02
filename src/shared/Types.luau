@@ -9,7 +9,7 @@ export type PetDef = {
 	id: string,
 	name: string,
 	rarity: RarityId,
-	price: number, -- en pièces du jeu
+	chance: number, -- part des œufs qui donnent ce pet : 0,01 = 1 %
 	flies: boolean?,
 	boosts: { [EffectId]: number }, -- 0,15 = +15 %
 }

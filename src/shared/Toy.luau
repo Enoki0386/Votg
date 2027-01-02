@@ -1581,6 +1581,38 @@ local pets: { [string]: () -> { Piece } } = {
 }
 Toy.Pets = pets
 
+-- Œuf à pets : coquille pastel à étoiles. Hauteur 7.
+function Toy.egg(): { Piece }
+	local pieces = { ball(5.4, 7, 5.4, 0, 3.5, 0, C.wall) }
+	for index = 0, 7 do
+		-- Grandes et petites étoiles, une par facette.
+		local large = index % 2 == 0
+		local color = ({ C.pink, C.blue, C.purple, C.green })[index % 4 + 1]
+		local turn = CFrame.Angles(0, index * math.pi / 4, 0)
+		for _, piece in
+			star(if large then 1 else 0.7, 0.2, 0, if large then 3.7 else 3, -2.72, color, 0, 4, 0.45)
+		do
+			piece.cframe = turn * piece.cframe
+			table.insert(pieces, piece)
+		end
+	end
+	return pieces
+end
+
+-- Nid de garage : un gros pneu rempli de paille, sur une dalle. L'œuf se pose à y = 2.2.
+function Toy.nest(): { Piece }
+	local pieces = join(rounded("Y", 13, 0.9, 13, 2.5, 0, 0.45, 0, C.stoneDark), {
+		cyl("Y", 9.4, 1.7, 0, 1.75, 0, C.rubber),
+		cyl("Y", 7.4, 0.3, 0, 2.6, 0, C.sand),
+	})
+	for index = 0, 9 do
+		local angle = index * math.pi / 5
+		local x, z = math.cos(angle) * 3.3, math.sin(angle) * 3.3
+		table.insert(pieces, box(2.4, 0.35, 0.5, x, 2.85, z, C.goldLight, 0, 90 - index * 36, 14))
+	end
+	return pieces
+end
+
 -- Crée les pièces ancrées dans parent. Sans collision par défaut : le décor ne doit jamais bloquer.
 function Toy.build(
 	parent: Instance,

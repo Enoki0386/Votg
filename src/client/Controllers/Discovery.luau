@@ -26,14 +26,18 @@ local FADE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
 
 local SLIDE = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
+export type Line = { text: string, y: number, size: number, color: Color3 }
+export type Reveal = {
+	pieces: { Toy.Piece },
+	cover: { Toy.Piece }?, -- montré à la place de la silhouette jusqu'à l'éclair (œuf)
+	color: Color3,
+	lines: { Line },
+}
+
 local Discovery = {}
 
-local function play(gui: ScreenGui, itemId: string)
-	local def = Items[itemId]
-	if not def then
-		return
-	end
-	local rarity = Config.Rarities[def.rarity]
+-- Joue l'animation et rend la main quand elle est finie.
+function Discovery.reveal(gui: ScreenGui, reveal: Reveal)
 	local overlay = Ui.frame(gui, "Discovery", UDim2.fromScale(1, 1), C.ink)
 	overlay.BackgroundTransparency = 1
 	overlay.Active = true
@@ -44,37 +48,40 @@ local function play(gui: ScreenGui, itemId: string)
 	local stage = Ui.frame(center, "Stage", UDim2.fromOffset(300, 300))
 	stage.AnchorPoint = Vector2.new(0.5, 0)
 	stage.Position = UDim2.new(0.5, 0, 0, 60)
-	local icon, orbit = Ui.icon(stage, Toy.item(itemId, 1), UDim2.fromScale(1, 1))
+	local icon, orbit = Ui.icon(stage, reveal.pieces, UDim2.fromScale(1, 1))
 	icon.AnchorPoint = Vector2.new(0.5, 0.5)
 	icon.Position = UDim2.fromScale(0.5, 0.5)
 	icon.ImageColor3 = Color3.new(0, 0, 0)
 	icon.ZIndex = 2
-	local glow = Ui.frame(stage, "Glow", UDim2.fromScale(0.9, 0.9), rarity.color)
+	local cover: ViewportFrame? = nil
+	if reveal.cover then
+		local view = Ui.icon(stage, reveal.cover, UDim2.fromScale(1, 1))
+		view.AnchorPoint = Vector2.new(0.5, 0.5)
+		view.Position = UDim2.fromScale(0.5, 0.5)
+		view.ZIndex = 3
+		cover = view
+		icon.Visible = false
+	end
+	local glow = Ui.frame(stage, "Glow", UDim2.fromScale(0.9, 0.9), reveal.color)
 	glow.AnchorPoint = Vector2.new(0.5, 0.5)
 	glow.Position = UDim2.fromScale(0.5, 0.5)
 	glow.BackgroundTransparency = 0.55
 	Ui.corner(glow, 150)
 	-- Tout est créé d'avance, puis révélé : aucun à-coup au moment de l'éclair.
-	local rays = Ui.rays(stage, rarity.color, 620)
+	local rays = Ui.rays(stage, reveal.color, 620)
 	rays.Visible = false
 	local flash = Ui.frame(overlay, "Flash", UDim2.fromScale(1, 1), C.white)
 	flash.ZIndex = 15
 	flash.Visible = false
 	local lines: { TextLabel } = {}
-	local function line(text: string, y: number, size: number, color: Color3)
-		local label = Ui.text(center, text, size, color, 4)
-		label.Position = UDim2.fromOffset(0, y)
-		label.Size = UDim2.new(1, 0, 0, size + 10)
+	for _, line in reveal.lines do
+		local label = Ui.text(center, line.text, line.size, line.color, 4)
+		label.Position = UDim2.fromOffset(0, line.y)
+		label.Size = UDim2.new(1, 0, 0, line.size + 10)
 		label.ZIndex = 4
 		label.Visible = false
 		table.insert(lines, label)
 	end
-	line("NEW ITEM!", 0, 46, C.goldLight)
-	line(def.name, 368, 42, C.white)
-	line(rarity.name, 418, 30, rarity.color:Lerp(C.white, 0.25))
-	line(`Crate chance: {Format.percent(Loot.chance(itemId))}`, 456, 25, C.blueLight)
-	line(`Value: {Format.coins(def.value)}`, 490, 27, C.goldLight)
-	line(Pricing.effectText(itemId, 0), 524, 21, C.white)
 	orbit(0, 0.6)
 
 	local skipped = false
@@ -99,11 +106,20 @@ local function play(gui: ScreenGui, itemId: string)
 		elapsed += delta
 		local progress = math.min(elapsed / SPIN_SECONDS, 1)
 		angle += delta * (2 + (MAX_SPIN - 2) * progress * progress)
-		orbit(angle, 0.6 + 0.3 * progress * progress)
+		if cover then
+			-- L'œuf se balance de plus en plus fort.
+			cover.Rotation = math.sin(elapsed * 16) * (4 + 14 * progress)
+		else
+			orbit(angle, 0.6 + 0.3 * progress * progress)
+		end
 	end
 
 	-- Éclair, puis l'objet en couleurs.
 	flash.Visible = true
+	if cover then
+		cover:Destroy()
+	end
+	icon.Visible = true
 	TweenService:Create(flash, FADE, { BackgroundTransparency = 1 }):Play()
 	icon.ImageColor3 = C.white
 	rays.Visible = true
@@ -125,6 +141,31 @@ local function play(gui: ScreenGui, itemId: string)
 		orbit(angle, 1 - 0.1 * settle)
 	end
 	overlay:Destroy()
+end
+
+local function play(gui: ScreenGui, itemId: string)
+	local def = Items[itemId]
+	if not def then
+		return
+	end
+	local rarity = Config.Rarities[def.rarity]
+	Discovery.reveal(gui, {
+		pieces = Toy.item(itemId, 1),
+		color = rarity.color,
+		lines = {
+			{ text = "NEW ITEM!", y = 0, size = 46, color = C.goldLight },
+			{ text = def.name, y = 368, size = 42, color = C.white },
+			{ text = rarity.name, y = 418, size = 30, color = rarity.color:Lerp(C.white, 0.25) },
+			{
+				text = `Crate chance: {Format.percent(Loot.chance(itemId))}`,
+				y = 456,
+				size = 25,
+				color = C.blueLight,
+			},
+			{ text = `Value: {Format.coins(def.value)}`, y = 490, size = 27, color = C.goldLight },
+			{ text = Pricing.effectText(itemId, 0), y = 524, size = 21, color = C.white },
+		},
+	})
 end
 
 function Discovery.start()

@@ -88,6 +88,11 @@ function Teleport.toAuction()
 	go((house:WaitForChild("Arrival") :: BasePart).CFrame)
 end
 
+function Teleport.toEgg()
+	local egg = Workspace:WaitForChild("Map"):WaitForChild("PetEgg")
+	go((egg:WaitForChild("Arrival") :: BasePart).CFrame)
+end
+
 function Teleport.start()
 	local gui = Ui.screen("VotgLoading", 10)
 	gui.IgnoreGuiInset = true
