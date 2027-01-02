@@ -1,5 +1,5 @@
 --!strict
--- Piliers : vente à prix fixe et enchères entre joueurs du même serveur.
+-- Entre joueurs du même serveur : achat à prix fixe (étagères) et enchères (piliers).
 -- Un échange se fait d'un bloc, sans attente entre le paiement et la remise de l'objet.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +15,7 @@ local Bids = require(script.Parent.Bids)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
+local Policy = require(script.Parent.Policy)
 local RateLimit = require(script.Parent.RateLimit)
 local Wallet = require(script.Parent.Wallet)
 
@@ -142,6 +143,10 @@ local function findOffer(
 	if not item or not item.listing or item.listing.kind ~= kind or not Plots.isAt(buyer, plot) then
 		return nil, nil, nil, nil
 	end
+	if item.paid and not (Policy.canTradePaid(seller) and Policy.canTradePaid(buyer)) then
+		notify(buyer, "This Royal Box item can't be traded between players.")
+		return nil, nil, nil, nil
+	end
 	if not Inventory.hasRoom(buyerData, 1) then
 		notify(buyer, "Your inventory is full.")
 		return nil, nil, nil, nil
@@ -150,7 +155,7 @@ local function findOffer(
 end
 
 local function buy(buyer: Player, sellerId: unknown, uid: unknown, price: unknown)
-	local seller, sellerData, item, buyerData = findOffer(buyer, sellerId, uid, "pedestal")
+	local seller, sellerData, item, buyerData = findOffer(buyer, sellerId, uid, "shelf")
 	if not seller or not sellerData or not item or not buyerData then
 		return
 	end

@@ -39,7 +39,7 @@ function Inventory.give(player: Player, data: Types.PlayerSave, items: { Types.O
 	for _, item in items do
 		local uid = tostring(data.nextItemUid)
 		data.nextItemUid += 1
-		data.inventory[uid] = { id = item.id, level = item.level }
+		data.inventory[uid] = { id = item.id, level = item.level, paid = item.paid }
 		if not data.discovered[item.id] then
 			data.discovered[item.id] = true
 			table.insert(discovered, item.id)
@@ -55,16 +55,15 @@ function Inventory.announce(player: Player, discovered: { string })
 	end
 end
 
--- Première place libre sur les étagères ou sur les piliers (vente fixe et enchères confondues).
-function Inventory.freeSlot(data: Types.PlayerSave, onShelf: boolean): number?
+-- Première place libre : étagère pour une vente à prix fixe, pilier pour une enchère.
+function Inventory.freeSlot(data: Types.PlayerSave, kind: Types.ListingKind): number?
 	local used: { [number]: boolean } = {}
 	for _, item in data.inventory do
-		local listing = item.listing
-		if listing and (listing.kind == "shelf") == onShelf then
-			used[listing.slot] = true
+		if item.listing and item.listing.kind == kind then
+			used[item.listing.slot] = true
 		end
 	end
-	for slot = 1, if onShelf then Config.ShelvesPerPlot else Config.PedestalsPerPlot do
+	for slot = 1, if kind == "shelf" then Config.ShelvesPerPlot else Config.PedestalsPerPlot do
 		if not used[slot] then
 			return slot
 		end

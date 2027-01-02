@@ -1,6 +1,12 @@
 --!strict
 export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
 
+export type EffectId = "power" | "charm" | "treasure"
+
+export type Effect = { name: string, text: string, scale: number }
+
+export type BenchGrade = { rarity: RarityId, cost: number }
+
 export type Rarity = {
 	name: string,
 	order: number,
@@ -14,16 +20,34 @@ export type ItemDef = {
 	zone: string,
 	rarity: RarityId,
 	value: number, -- valeur de base, en pièces (objet tel que trouvé)
+	effect: EffectId, -- bonus donné quand l'objet est équipé
 }
 
 export type Zone = {
 	name: string,
 	center: Vector3, -- centre du sol de la zone
 	size: Vector2, -- largeur (X), profondeur (Z)
-	crateHealth: number,
 	maxCrates: number,
 	respawnSeconds: number,
+}
+
+export type CrateKind = {
+	name: string,
+	weight: number,
+	max: number,
+	health: number,
+	height: number, -- en studs, pour placer la barre de vie
+	shared: boolean?,
 	lootCountWeights: { number }, -- poids pour 1, 2, 3... objets
+	rarityWeights: { [RarityId]: number },
+}
+
+export type Lot = {
+	name: string,
+	price: number?, -- en pièces du jeu
+	products: { number }?, -- ou en Robux : un produit développeur par quantité de Config.LotAmounts
+	featured: string, -- objet vedette, toujours possible dans ce lot
+	rarityWeights: { [RarityId]: number },
 }
 
 -- Une étape d'affinage. Son rang dans Config.Refinements est le niveau qu'elle donne à l'objet.
@@ -36,9 +60,9 @@ export type Refinement = {
 	unlock: number, -- prix pour débloquer l'étape, une fois pour toutes
 }
 
--- "shelf" : étagère, acheté par les PNJ. "pedestal" : pilier, prix fixe pour les joueurs.
--- "auction" : pilier, enchère entre joueurs.
-export type ListingKind = "shelf" | "pedestal" | "auction"
+-- "shelf" : prix fixe, acheté par les PNJ ou par un joueur de passage. "auction" : enchère entre joueurs.
+-- La première occupe une étagère, la seconde un pilier.
+export type ListingKind = "shelf" | "auction"
 
 export type Listing = {
 	kind: ListingKind,
@@ -54,17 +78,20 @@ export type OwnedItem = {
 	id: string,
 	level: number, -- 0 = sale, puis une étape d'affinage par niveau
 	listing: Listing?,
-	equipped: boolean?,
+	paid: boolean?, -- vient d'un achat en Robux : échange entre joueurs soumis à PolicyService
+	equipped: number?, -- numéro de l'emplacement occupé, de 1 à Config.EquipSlots
 }
 
 export type Verdict = "steal" | "fair" | "pricey" | "absurd"
 
--- Passage d'un client PNJ dans une boutique.
+-- Client PNJ : il entre pour acheter, ou laisse seulement un avis.
 export type Visit = {
 	plot: string,
+	uid: string,
 	slot: number,
 	itemId: string,
 	level: number,
+	price: number,
 	text: string,
 	verdict: Verdict,
 	buys: boolean,
@@ -97,6 +124,9 @@ export type PlayerSave = {
 	inventory: Inventory,
 	discovered: { [string]: boolean }, -- objets déjà obtenus au moins une fois
 	unlockedSteps: number, -- étapes d'affinage débloquées
+	benchGrade: number, -- grade de l'établi (Config.BenchGrades)
+	likes: number, -- « likes » reçus par la boutique
+	receipts: { string }, -- derniers achats en Robux déjà livrés
 	settings: Settings,
 }
 

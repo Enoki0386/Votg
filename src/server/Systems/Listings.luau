@@ -10,9 +10,10 @@ local Inventory = require(script.Parent.Inventory)
 local Market = require(script.Parent.Market)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
+local Policy = require(script.Parent.Policy)
 local RateLimit = require(script.Parent.RateLimit)
 
-local KINDS = { shelf = true, pedestal = true, auction = true }
+local KINDS = { shelf = true, auction = true }
 
 local Listings = {}
 
@@ -41,10 +42,15 @@ local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
 	if typeof(price) ~= "number" or not Pricing.isValidPrice(price, item.id, item.level) then
 		return
 	end
-	local slot = Inventory.freeSlot(data, kind == "shelf")
+	if kind == "auction" and item.paid and not Policy.canTradePaid(player) then
+		Net.get("Notify")
+			:FireClient(player, "Royal Box items can't be auctioned here. Sell it on your shelves!")
+		return
+	end
+	local slot = Inventory.freeSlot(data, kind :: any)
 	if not slot then
-		local place = if kind == "shelf" then "shelves are" else "pedestals are"
-		Net.get("Notify"):FireClient(player, `Your {place} full.`)
+		Net.get("Notify")
+			:FireClient(player, `Your {if kind == "shelf" then "shelves" else "pedestals"} are full.`)
 		return
 	end
 	local listing: Types.Listing = { kind = kind :: any, slot = slot, price = price }

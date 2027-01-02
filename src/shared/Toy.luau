@@ -174,6 +174,79 @@ function Toy.crate(): { Piece }
 	return pieces
 end
 
+-- Caisses de la zone, par sorte (clés de Config.CrateKinds). La première pièce sert de corps.
+local crates: { [string]: () -> { Piece } } = {}
+
+crates.crate = Toy.crate
+
+function crates.box()
+	local card, dark = rgb(222, 176, 120), rgb(184, 134, 84)
+	return {
+		box(3.6, 2.5, 3, 0, 1.25, 0, card),
+		box(3.7, 0.2, 0.9, 0, 2.5, 0, C.white),
+		box(0.9, 1, 3.1, 0, 2.05, 0, C.white),
+		box(3.5, 0.2, 1.5, 0, 2.75, -1.9, dark, 30),
+		box(3.5, 0.2, 1.5, 0, 2.75, 1.9, dark, -30),
+		box(1.2, 0.8, 0.1, -1, 0.9, -1.54, C.red),
+	}
+end
+
+-- Grande caisse : cerclée de métal, une fois et demie plus haute.
+function crates.big_crate()
+	local pieces = { box(6, 5.8, 6, 0, 3, 0, C.wood) }
+	for _, a in { -1, 1 } do
+		for _, b in { -1, 1 } do
+			table.insert(pieces, box(1, 6.3, 1, a * 2.8, 3.15, b * 2.8, C.woodDark))
+		end
+		table.insert(pieces, box(6.3, 0.9, 6.3, 0, 3 + a * 2.1, 0, C.stoneDark))
+		table.insert(pieces, box(4.6, 2, 0.3, 0, 3, a * 3.05, C.woodLight))
+		table.insert(pieces, box(0.3, 2, 4.6, a * 3.05, 3, 0, C.woodLight))
+		table.insert(pieces, cyl("Z", 1.6, 0.4, 0, 3, a * 3.15, C.gold))
+		table.insert(pieces, cyl("X", 1.6, 0.4, a * 3.15, 3, 0, C.gold))
+	end
+	table.insert(pieces, box(4.8, 0.3, 4.8, 0, 6.1, 0, C.woodLight))
+	return pieces
+end
+
+-- Coffre-fort : porte ronde et molette.
+function crates.safe()
+	local steel, dark = rgb(108, 124, 168), rgb(74, 84, 124)
+	return {
+		box(4, 4, 3.6, 0, 2.4, 0, steel),
+		box(4.3, 0.5, 3.9, 0, 4.35, 0, dark),
+		box(4.3, 0.5, 3.9, 0, 0.55, 0, dark),
+		box(3.2, 3, 0.3, 0, 2.45, -1.85, C.metal),
+		cyl("Z", 1.7, 0.4, -0.3, 2.5, -2, dark),
+		cyl("Z", 1.2, 0.5, -0.3, 2.5, -2.05, C.gold),
+		box(0.25, 1.5, 0.3, -0.3, 2.5, -2.25, C.goldLight, 0, 0, 30),
+		box(1.5, 0.25, 0.3, -0.3, 2.5, -2.25, C.goldLight, 0, 0, 30),
+		box(0.3, 1.1, 0.4, 1.15, 2.5, -2.1, C.ink),
+		box(0.8, 0.5, 0.8, -1.5, 0.2, 0, C.ink),
+		box(0.8, 0.5, 0.8, 1.5, 0.2, 0, C.ink),
+	}
+end
+
+-- Coffre au trésor : couvercle bombé, ferrures et serrure dorées.
+function crates.chest()
+	local red, dark = rgb(176, 62, 74), rgb(128, 38, 58)
+	local pieces = {
+		box(5.2, 2.4, 3.6, 0, 1.3, 0, red),
+		cyl("X", 3.6, 5.2, 0, 2.6, 0, red),
+		box(5.4, 0.45, 3.8, 0, 2.6, 0, C.gold),
+		box(5.4, 0.5, 3.8, 0, 0.3, 0, dark),
+		box(1.2, 1.4, 0.4, 0, 2.4, -1.9, C.goldLight),
+		cyl("Z", 0.45, 0.5, 0, 2.55, -1.95, C.ink),
+		box(0.2, 0.5, 0.5, 0, 2.2, -1.95, C.ink),
+	}
+	for _, x in { -2, 2 } do
+		table.insert(pieces, box(0.6, 2.4, 3.75, x, 1.3, 0, C.gold))
+		table.insert(pieces, cyl("X", 3.75, 0.6, x, 2.6, 0, C.gold))
+	end
+	return pieces
+end
+
+Toy.Crates = crates
+
 function Toy.backpack(): { Piece }
 	return join(
 		rounded("Z", 3.4, 3.8, 1.8, 0.9, 0, 2, 0, C.orange),
@@ -612,9 +685,8 @@ function Toy.pet(seed: number): { Piece }
 	return pieces
 end
 
--- Conteneur : coque sans portes, ouverte vers -Z. Largeur 11, hauteur 9, profondeur 13.
-function Toy.container(): { Piece }
-	local shell = C.white -- repeint par le serveur à la couleur du conteneur
+-- Conteneur, icône des enchères. Largeur 11, hauteur 9, profondeur 13.
+function Toy.container(shell: Color3): { Piece }
 	local pieces = {
 		box(11, 0.6, 13, 0, 0.3, 0, C.ink),
 		box(11, 0.6, 13, 0, 8.9, 0, shell),
@@ -629,6 +701,10 @@ function Toy.container(): { Piece }
 		for _, z in { -6.3, 6.3 } do
 			table.insert(pieces, box(0.9, 9.4, 0.9, side * 5.3, 4.7, z, C.ink))
 		end
+		-- Porte fermée, avec ses barres.
+		table.insert(pieces, box(5.1, 8, 0.5, side * 2.6, 4.6, -6.6, shell))
+		table.insert(pieces, cyl("Y", 0.35, 7.6, side * 1, 4.6, -7, C.metal))
+		table.insert(pieces, cyl("Y", 0.35, 7.6, side * 3.6, 4.6, -7, C.metal))
 	end
 	return pieces
 end

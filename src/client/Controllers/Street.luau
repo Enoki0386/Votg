@@ -1,6 +1,6 @@
 --!strict
 -- Petits animaux de la rue : ils vont et viennent, et apparaissent ou disparaissent seulement au bout de la rue.
--- Quand le serveur annonce une visite, le plus proche entre dans la boutique et donne son avis.
+-- Quand le serveur annonce un achat, le plus proche entre dans la boutique et repart avec l'objet.
 -- Purement visuel : la vente, elle, est faite par le serveur.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,7 +20,8 @@ local STREET_Y = 0.42
 local WALK_SPEED = 9
 local TALK_SECONDS = 3
 local GROW_SECONDS = 0.7
-local VIEW_DISTANCE = 260
+local VIEW_DISTANCE = 200
+local NEAR_DISTANCE = 90 -- au-delà, un animal est redessiné une image sur trois
 local BUBBLE_COLORS: { [Types.Verdict]: Color3 } = {
 	steal = C.green,
 	fair = C.gold,
@@ -141,6 +142,10 @@ end
 
 local function startVisit(visit: Types.Visit)
 	local plot = Inventory.plots():FindFirstChild(visit.plot)
+	-- Un simple avis arrive sur la tablette : personne n'entre pour rien.
+	if not visit.buys then
+		return
+	end
 	local floor = plot and plot:FindFirstChild("Floor")
 	if not floor or not floor:IsA("BasePart") or not Inventory.setting("pets") then
 		return
@@ -161,7 +166,7 @@ local function startVisit(visit: Types.Visit)
 	end
 	-- Face à l'étagère de l'objet, côté client du comptoir. Hauteurs relatives au centre de « Floor ».
 	local column = (visit.slot - 1) % (Config.ShelvesPerPlot / 2)
-	local stand = at(6 - column * 4, 0.67, 10.5)
+	local stand = at((1.5 - column) * 5, 0.67, 10.5)
 	local door, gate = at(0, 0.67, -7), at(0, 0.45, -30)
 	pet.path = { gate, door, stand }
 	local length, from = 0, pet.position
@@ -174,13 +179,11 @@ local function startVisit(visit: Types.Visit)
 	pet.onArrive = function()
 		pet.pause = TALK_SECONDS
 		say(pet, visit)
-		if visit.buys then
-			task.delay(TALK_SECONDS * 0.6, function()
-				if pet.model.Parent then
-					carry(pet, visit)
-				end
-			end)
-		end
+		task.delay(TALK_SECONDS * 0.6, function()
+			if pet.model.Parent then
+				carry(pet, visit)
+			end
+		end)
 		walkAway(pet)
 		table.insert(pet.path, 1, gate)
 		table.insert(pet.path, 1, door)
@@ -192,7 +195,10 @@ local function remove(index: number)
 	table.remove(pets, index)
 end
 
+local frame = 0
+
 local function step(delta: number)
+	frame += 1
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else Vector3.zero
 	for index = #pets, 1, -1 do
@@ -230,9 +236,13 @@ local function step(delta: number)
 			end
 		end
 
-		if (pet.position - eye).Magnitude < VIEW_DISTANCE then
+		local away = (pet.position - eye).Magnitude
+		if away < NEAR_DISTANCE or (away < VIEW_DISTANCE and (frame + index) % 3 == 0) then
 			-- Démarche rebondissante : un petit saut et un balancement de gauche à droite.
-			pet.phase += delta * (if moving then 8 + pet.speed * 0.25 else 2.5)
+			pet.phase += delta * (if moving then 8 + pet.speed * 0.25 else 2.5) * (if away
+					< NEAR_DISTANCE
+				then 1
+				else 3)
 			local hop = if moving then math.abs(math.sin(pet.phase)) * 0.7 else 0
 			local roll = math.sin(pet.phase) * (if moving then 0.16 else 0.03)
 			pet.model:PivotTo(

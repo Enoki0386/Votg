@@ -225,6 +225,22 @@ function Ui.grid(parent: Instance, cell: Vector2): ScrollingFrame
 	return scroll
 end
 
+-- Bandeau en bas d'une carte (« Equipped », « For sale »...). nil le retire.
+function Ui.ribbon(card: Instance, text: string?)
+	local old = card:FindFirstChild("Ribbon")
+	if old then
+		old:Destroy()
+	end
+	if not text then
+		return
+	end
+	local ribbon = Ui.frame(card, "Ribbon", UDim2.new(1, 8, 0, 22), C.ink)
+	ribbon.Position = UDim2.fromOffset(-4, 26)
+	ribbon.ZIndex = 6
+	Ui.corner(ribbon, 8)
+	Ui.text(ribbon, text, 15, C.goldLight, 1)
+end
+
 function Ui.clear(parent: Instance)
 	for _, child in parent:GetChildren() do
 		if child:IsA("GuiObject") then
@@ -234,7 +250,12 @@ function Ui.clear(parent: Instance)
 end
 
 -- Icône 3D d'un modèle jouet, cadrée automatiquement. Renvoie aussi de quoi tourner autour (en radians).
-function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): (ViewportFrame, (angle: number) -> ())
+-- zoom grossit l'objet par la caméra : bien moins coûteux que de changer la taille de l'icône à chaque image.
+function Ui.icon(
+	parent: Instance,
+	pieces: { Toy.Piece },
+	size: UDim2
+): (ViewportFrame, (angle: number, zoom: number?) -> ())
 	local view = Instance.new("ViewportFrame")
 	view.Name = "Icon"
 	view.Size = size
@@ -262,8 +283,9 @@ function Ui.icon(parent: Instance, pieces: { Toy.Piece }, size: UDim2): (Viewpor
 	local center = (low + high) / 2
 	local radius = math.max(high.Y - low.Y, high.X - low.X) / 2 * 1.16
 	local distance = radius / math.tan(math.rad(10)) + (high.Z - low.Z) / 2
-	local function orbit(angle: number)
-		local offset = CFrame.Angles(0, angle, 0) * (Vector3.new(0.45, 0.32, -1).Unit * distance)
+	local function orbit(angle: number, zoom: number?)
+		local offset = CFrame.Angles(0, angle, 0)
+			* (Vector3.new(0.45, 0.32, -1).Unit * (distance / (zoom or 1)))
 		camera.CFrame = CFrame.lookAt(center + offset, center)
 	end
 	orbit(0)

@@ -1,6 +1,6 @@
 # État du projet VOTG
 
-**Version actuelle : v5** (2027-01-01), acceptée par le propriétaire et fusionnée (PR 1 à 3). Il la publie lui-même sur Roblox pour travailler avec ses collaborateurs.
+**Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. La v5 est fusionnée (PR 1 à 3). Il publie lui-même sur Roblox pour travailler avec ses collaborateurs.
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
@@ -9,12 +9,16 @@
 4. Coder, lancer `scripts/check.sh` une fois à la fin, essayer, livrer `VOTG-vN.rbxl`.
 
 ## Ce qui marche
-- Parcelles, sauvegarde, caisses, sac, livre des objets, objets équipés, réglages, guide de départ.
-- Nettoyage 3D à l'établi : laver, polir, restaurer (les deux derniers se débloquent).
-- Tablette de vente, clients animaux, ventes hors ligne, 4 piliers (prix fixe et enchères entre joueurs).
-- Maison des enchères : 3 conteneurs toutes les 15 min, avec enchérisseurs PNJ.
+- Parcelles, sauvegarde, sac, livre des objets, réglages, tutoriel en 7 étapes.
+- Caisses : carton, caisse, grande caisse, coffre-fort, coffre au trésor (`Config.CrateKinds`). Le coffre se casse à plusieurs : chacun reçoit son propre butin dès 10 % des dégâts.
+- Objets équipés : 4 au plus, depuis le sac, non exposés (décision du propriétaire, 2027-01-02). 3 effets selon l'objet : Power, Charm, Treasure, affichés en bas à gauche (`Buffs.luau`).
+- Nettoyage 3D : leçon la première fois, grade d'établi (Common au départ, puis une rareté de plus par grade).
+- Tablette : vente, prix ±10 % symétrique, avis par objet. Un client n'entre que pour acheter.
+- Les 4 piliers servent aux enchères entre joueurs. Les étagères du fond portent les ventes à prix fixe, pour les clients PNJ et les joueurs. Le visiteur enchérit devant un pilier (« Bid ») ou ouvre « Browse shop » au comptoir ; il peut liker la boutique. Menu « Visit Shops ».
+- Auction house : théâtre blanc, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ, 2 lots mystère en pièces et la Royal Box en Robux (×1, ×10, chance de chaque objet affichée).
+- Avatars géants réduits (`Config.MaxCharacterHeight`), murs des boutiques rehaussés.
 
-Essayé en solo dans Studio. **Pas essayé** : mobile, plusieurs joueurs, sauvegarde en ligne, ventes hors ligne.
+Essayé dans Studio en solo et à 2 joueurs (mode « Serveur & Clients » : visite, like, enchère sur pilier). **Pas essayé** : mobile, coffre partagé, vrai paiement en Robux, sauvegarde en ligne, passage d'une vraie sauvegarde v5 à la v6, ventes hors ligne, avatar géant.
 
 ## Essayer
 Ouvrir `VOTG.rbxl` dans Roblox Studio puis F5. Se générer soi-même : `scripts/check.sh` (Linux), sortie `build/VOTG.rbxl`.
@@ -38,16 +42,25 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 - Ajouter une étape d'affinage : `Config.Refinements` (bonus, coût, prix de déblocage), `Style.Levels`, `Toy.Tools` et `SPOT_COLORS` dans Restore.
 
 ## Maison des enchères et objets équipés
-- Conteneurs : `Config.Container*`, `src/server/Systems/Containers.luau`. L'état affiché passe par les attributs de chaque `Anchor` ; le contenu caché reste sur le serveur, sauf l'indice.
+- Conteneurs : `Config.Container*`, `src/server/Systems/Containers.luau`. L'état affiché passe par les attributs de `Container1` à `Container3` ; le contenu caché reste sur le serveur, sauf l'indice, jusqu'à la vente.
+- Lots mystère : `Config.Lots`, `src/server/Systems/Lots.luau`. Les lots en pièces ne sont jamais rentables en moyenne à la revente (vérifié par les tests).
+- Équilibrage (2027-01-02) : les rivaux PNJ montent entre 75 et 115 % de la vraie valeur (`Config.RivalLimit`) : on gagne surtout en nettoyant ce qu'on a acheté.
 - L'argent d'une offre est réservé, jamais débité avant la fin (`Wallet.reserve`).
-- 4 objets équipés augmentent les dégâts sur les caisses ; un objet équipé ne peut pas être mis en vente.
+- `equipped` est un numéro d'emplacement de 1 à 4 (sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
+
+## Royal Box (Robux)
+- Décision du propriétaire (2027-01-02), qui remplace « pas de chance vendue contre des Robux » pour cette boîte. Les pièces du jeu ne se vendent toujours pas.
+- **À faire par le propriétaire** : créer 2 produits développeur (×1 et ×10) sur create.roblox.com, puis mettre leurs numéros dans `products` du lot « Royal Box » (`Config.Lots`). Tant qu'ils valent 0 : « Coming soon! » en ligne, essai gratuit dans Studio.
+- Règles Roblox appliquées (`Policy.luau`) : chances affichées, vente bloquée si `ArePaidRandomItemsRestricted`, objets marqués `paid` échangés entre joueurs seulement si `IsPaidItemTradingAllowed` pour les deux. https://create.roblox.com/docs/production/monetization/paid-random-items
+- Livraison : `PlayerData.grantOnce`, une seule fois par reçu, confirmée à Roblox après sauvegarde.
 
 ## Retours du propriétaire, à faire plus tard (pas maintenant)
 Meilleurs moyens de nettoyage à acheter petit à petit (eau, puis produits...), au-delà de wash, polish et restore.
-Le rendu ne lui convient pas encore : lobby plus grand, bancs qui semblent voler (dossier détaché de l'assise), couleurs vives à garder mais à épurer (« trop bling-bling »). S'inspirer des jeux du moment, surtout Pet Simulator 99, et des jeux Brainrot.
+Modèles 3D : plus tard, avec un autre abonnement ou un outil gratuit.
+Le rendu ne lui convient pas encore : lobby plus grand, couleurs vives à garder mais à épurer (« trop bling-bling »). S'inspirer des jeux du moment, surtout Pet Simulator 99, et des jeux Brainrot.
 
 ## Prochaines idées, dans l'ordre
-1. Retours du propriétaire et de ses collaborateurs sur la v5.
+1. Retours du propriétaire et de ses collaborateurs sur la v6.
 2. Essai à deux joueurs et sur mobile.
 3. Meilleurs outils, niveaux, 2e zone, agrandissement de la boutique.
 4. Graphismes (voir ci-dessus), puis équilibrage et game passes.

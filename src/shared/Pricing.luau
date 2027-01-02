@@ -29,9 +29,43 @@ function Pricing.refineCost(itemId: string, level: number): number?
 	return math.max(1, math.round(Items[itemId].value * nextStep.cost))
 end
 
--- Bonus de dégâts d'un objet équipé.
+-- Bonus d'un objet équipé, pour son propre effet : 0,15 = +15 %.
 function Pricing.equipBoost(itemId: string, level: number): number
-	return Config.EquipBoosts[Items[itemId].rarity] * (1 + Config.EquipLevelBonus * level)
+	local def = Items[itemId]
+	local base = Config.EquipBoosts[def.rarity] * Config.Effects[def.effect].scale
+	return base * (1 + Config.EquipLevelBonus * level)
+end
+
+function Pricing.effectText(itemId: string, level: number): string
+	local effect = Config.Effects[Items[itemId].effect]
+	local percent = math.round(Pricing.equipBoost(itemId, level) * 1000) / 10
+	return `+{percent}% {effect.text}`
+end
+
+-- Total des objets équipés pour un effet.
+function Pricing.totalEffect(inventory: Types.Inventory, effect: Types.EffectId): number
+	local total = 0
+	for _, item in inventory do
+		if item.equipped and Items[item.id].effect == effect then
+			total += Pricing.equipBoost(item.id, item.level)
+		end
+	end
+	return total
+end
+
+-- Grade d'établi nécessaire pour travailler cet objet.
+function Pricing.benchGrade(itemId: string): number
+	for grade, info in Config.BenchGrades do
+		if info.rarity == Items[itemId].rarity then
+			return grade
+		end
+	end
+	return #Config.BenchGrades
+end
+
+-- Écart des boutons de prix : calculé sur le prix moyen, donc +10 % puis -10 % revient au même prix.
+function Pricing.priceStep(itemId: string, level: number): number
+	return math.max(1, math.round(Pricing.value(itemId, level) * Config.PriceStep))
 end
 
 function Pricing.maxPrice(itemId: string, level: number): number

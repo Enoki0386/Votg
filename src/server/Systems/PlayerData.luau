@@ -7,12 +7,16 @@ local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ProfileStore = require(ServerScriptService.Vendor.ProfileStore)
+local Config = require(ReplicatedStorage.Shared.Config)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
+
+local MAX_RECEIPTS = 100
 
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
-	version = 3,
+	version = 4,
 	coins = 0,
 	cratesOpened = 0,
 	itemsSold = 0,
@@ -21,6 +25,9 @@ local TEMPLATE: Types.PlayerSave = {
 	inventory = {},
 	discovered = {},
 	unlockedSteps = 1,
+	benchGrade = 1,
+	likes = 0,
+	receipts = {},
 	settings = { pets = true, guide = true, shadows = true },
 }
 
@@ -53,6 +60,25 @@ local function migrate(data: any)
 		end
 		data.version = 3
 	end
+	-- v3 -> v4 : un objet équipé a un emplacement numéroté ; la vente à prix fixe sur pilier n'existe plus ;
+	-- l'établi a un grade, au moins celui des objets déjà travaillés.
+	if data.version == 3 then
+		local slot = 0
+		data.benchGrade = 1
+		for _, item in data.inventory do
+			if item.equipped then
+				slot += 1
+				item.equipped = if slot <= Config.EquipSlots then slot else nil
+			end
+			if item.listing and item.listing.kind == "pedestal" then
+				item.listing = nil
+			end
+			if item.level > 0 then
+				data.benchGrade = math.max(data.benchGrade, Pricing.benchGrade(item.id))
+			end
+		end
+		data.version = 4
+	end
 end
 
 -- Renvoie nil si les données ne sont pas (ou plus) modifiables sans risque de perte.
@@ -70,6 +96,45 @@ function PlayerData.saveNow(player: Player)
 	if profile and profile:IsActive() then
 		profile:Save()
 	end
+end
+
+-- Livre un achat en Robux une seule fois, et renvoie true quand il est bien sauvegardé.
+-- Tant que ce n'est pas le cas, Roblox représente le reçu : l'identifiant évite de livrer deux fois.
+function PlayerData.grantOnce(
+	player: Player,
+	purchaseId: string,
+	grant: (data: Types.PlayerSave) -> ()
+): boolean
+	while player.Parent == Players and not profiles[player] do
+		task.wait(0.5)
+	end
+	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return false
+	end
+	local data: Types.PlayerSave = profile.Data
+	if not table.find(data.receipts, purchaseId) then
+		table.insert(data.receipts, purchaseId)
+		if #data.receipts > MAX_RECEIPTS then
+			table.remove(data.receipts, 1)
+		end
+		grant(data)
+	end
+	while profile:IsActive() do
+		local last = profile.LastSavedData
+		if last.receipts and table.find(last.receipts, purchaseId) then
+			return true
+		end
+		profile:Save()
+		if profile.LastSavedData == last then
+			profile.OnAfterSave:Wait()
+		end
+		if profile.LastSavedData.receipts and table.find(profile.LastSavedData.receipts, purchaseId) then
+			return true
+		end
+		task.wait(10)
+	end
+	return false
 end
 
 function PlayerData.onLoaded(callback: PlayerCallback)

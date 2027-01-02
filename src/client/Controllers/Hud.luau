@@ -20,7 +20,9 @@ local TILE = 92
 
 local Hud = {}
 
-local function startMessages(gui: ScreenGui): (text: string) -> ()
+-- Au-dessus de tout, pour rester lisibles dans l'auction house plein écran.
+local function startMessages(): (text: string) -> ()
+	local gui = Ui.screen("VotgMessages", 30)
 	local list = Ui.frame(gui, "Messages", UDim2.fromOffset(620, 190))
 	list.AnchorPoint = Vector2.new(0.5, 0)
 	list.Position = UDim2.fromScale(0.5, 0.1)
@@ -116,7 +118,7 @@ function Hud.start(): ScreenGui
 
 	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 490))
 	column.AnchorPoint = Vector2.new(0, 0.5)
-	column.Position = UDim2.new(0, 26, 0.5, 8)
+	column.Position = UDim2.new(0, 26, 0.5, -10) -- remonté pour laisser la place aux effets (Buffs)
 	Ui.autoScale(column)
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 17)
@@ -146,7 +148,7 @@ function Hud.start(): ScreenGui
 	player:GetAttributeChangedSignal("Damage"):Connect(refreshDamage)
 	refreshDamage()
 
-	local showMessage = startMessages(gui)
+	local showMessage = startMessages()
 	Hud.addTile(column, "Shop", Toy.shopIcon(), { C.blueLight, C.blueDark }, 4, function()
 		if not Teleport.toShop() then
 			showMessage("Step on a green pad to claim a shop first!")

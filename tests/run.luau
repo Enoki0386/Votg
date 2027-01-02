@@ -37,11 +37,14 @@ local function random()
 end
 
 local DRAWS = 20000
-for zoneId, zone in Config.Zones do
+for zoneId in Config.Zones do
 	local byRarity, total = {}, 0
 	for _ = 1, DRAWS do
-		local loot = Loot.rollCrate(zoneId, random)
-		check(#loot >= 1 and #loot <= #zone.lootCountWeights, "nombre d'objets hors limites")
+		local loot = Loot.rollCrate(zoneId, "crate", 0, random)
+		check(
+			#loot >= 1 and #loot <= #Config.CrateKinds.crate.lootCountWeights,
+			"nombre d'objets hors limites"
+		)
 		for _, itemId in loot do
 			check(Items[itemId].zone == zoneId, "objet d'une autre zone")
 			local rarity = Items[itemId].rarity
@@ -64,6 +67,60 @@ for zoneId, sum in chances do
 	check(math.abs(sum - 1) < 1e-9, `{zoneId} : les chances font {sum * 100} %`)
 end
 
+-- Sortes de caisses : modèle, butin dans les bornes, maximum par zone respecté, bonus d'objet.
+local maximum = 0
+for kindId, kind in Config.CrateKinds do
+	check(Toy.Crates[kindId] ~= nil and #Toy.Crates[kindId]() > 0, `{kindId} : modèle 3D manquant`)
+	maximum += kind.max
+	local worth, hits = 0, math.ceil(kind.health / Config.BaseDamage)
+	for _ = 1, 4000 do
+		local loot = Loot.rollCrate("garage", kindId, 0, random)
+		check(#loot >= 1 and #loot <= #kind.lootCountWeights, `{kindId} : nombre d'objets`)
+		for _, itemId in loot do
+			check(kind.rarityWeights[Items[itemId].rarity] > 0, `{kindId} : rareté impossible`)
+			worth += Pricing.value(itemId, 0) / 4000
+		end
+	end
+	check(#Loot.rollCrate("garage", kindId, 1, random) >= 2, "bonus d'objet sans effet")
+	print(`{kind.name}: {hits} coups, valeur moyenne {math.round(worth)}`)
+end
+for _, zone in Config.Zones do
+	check(zone.maxCrates <= maximum, "pas assez de caisses possibles pour remplir la zone")
+	local counts = {}
+	for _ = 1, zone.maxCrates do
+		local kindId = Loot.rollCrateKind(counts, random)
+		counts[kindId] = (counts[kindId] or 0) + 1
+		check(counts[kindId] <= Config.CrateKinds[kindId].max, `{kindId} : maximum dépassé`)
+	end
+end
+
+-- Lots : revendre le contenu tel quel doit faire perdre des pièces, sinon l'argent est infini.
+for _, lot in Config.Lots do
+	local worth = 0
+	for _ = 1, 20000 do
+		worth += Pricing.value(Loot.rollItem("garage", lot.rarityWeights, random), 0) / 20000
+	end
+	print(`{lot.name}: prix {lot.price or "Robux"}, valeur moyenne {math.round(worth)}`)
+	check((lot.price ~= nil) ~= (lot.products ~= nil), `{lot.name} : un seul moyen de paiement`)
+	if lot.price then
+		check(lot.price > worth * 1.2, `{lot.name} : trop rentable`)
+	else
+		check(#lot.products == #Config.LotAmounts, `{lot.name} : un produit par quantité`)
+	end
+	local sum = 0
+	for _, outcome in Loot.outcomes("garage", lot.rarityWeights) do
+		sum += outcome.chance * #outcome.itemIds
+	end
+	check(math.abs(sum - 1) < 1e-9, `{lot.name} : les chances affichées ne font pas 100 %`)
+	check(lot.rarityWeights[Items[lot.featured].rarity] > 0, `{lot.name} : vedette impossible`)
+end
+
+-- Établi : un grade par rareté, dans l'ordre, le premier gratuit.
+check(Config.BenchGrades[1].cost == 0, "le premier grade est gratuit")
+for grade, info in Config.BenchGrades do
+	check(Config.Rarities[info.rarity].order == grade, `grade {grade} : mauvaise rareté`)
+end
+
 -- Conteneurs : taille, raretés, et un prix de départ nettement sous la valeur moyenne.
 check(#Style.Containers == #Config.ContainerTiers, "une couleur par conteneur")
 for _, tier in Config.ContainerTiers do
@@ -77,6 +134,7 @@ for _, tier in Config.ContainerTiers do
 		end
 	end
 	print(`{tier.name}: départ {tier.startPrice}, valeur moyenne {math.round(worth)}`)
+	check(tier.startPrice > worth * 0.3, `{tier.name} : prix de départ trop bas`)
 	check(tier.startPrice < worth * 0.6, `{tier.name} : prix de départ trop haut`)
 end
 
@@ -98,6 +156,9 @@ for itemId in Items do
 		else
 			check(level == #Config.Refinements, `{itemId} : coût manquant`)
 		end
+		-- +10 % puis -10 % doit revenir au prix de départ, dans les deux sens.
+		local priceStep = Pricing.priceStep(itemId, level)
+		check(priceStep >= 1 and math.abs(priceStep - value / 10) <= 1, `{itemId} : écart de prix`)
 		-- Plus c'est cher, plus c'est long ; au-delà de la limite, personne n'achète.
 		local previous = 0
 		for percent = 10, 150, 5 do

@@ -71,7 +71,13 @@ local services = {
 	},
 }
 
-local modules = { Net = Net, PlayerData = PlayerData, Plots = Plots }
+local tradeAllowed = {}
+local Policy = {
+	canTradePaid = function(player)
+		return tradeAllowed[player] == true
+	end,
+}
+local modules = { Net = Net, PlayerData = PlayerData, Plots = Plots, Policy = Policy }
 local function load(name)
 	if modules[name] then
 		return modules[name]
@@ -167,7 +173,7 @@ local function total()
 end
 
 -- Prix fixe
-local uid = list(a, "pedestal", 60)
+local uid = list(a, "shelf", 60)
 call("BuyItem", b, 1, uid, 59)
 check(count(b) == 0 and saves[b].coins == 100, "achat à un autre prix que celui affiché")
 call("BuyItem", a, 1, uid, 60)
@@ -176,10 +182,28 @@ call("BuyItem", b, 1, uid, 60)
 check(count(a) == 0 and count(b) == 1 and saves[a].coins == 60 and saves[b].coins == 40, "achat")
 call("BuyItem", c, 1, uid, 60)
 check(count(c) == 0 and saves[c].coins == 200, "objet vendu deux fois")
-uid = list(a, "pedestal", 60)
+uid = list(a, "shelf", 60)
 call("BuyItem", b, 1, uid, 60)
 check(count(b) == 1 and count(a) == 1, "achat sans assez de pièces")
 saves[a].inventory[uid] = nil
+
+-- Objet venu d'un achat en Robux : échange seulement si Roblox l'autorise aux deux joueurs.
+uid = list(a, "shelf", 10)
+saves[a].inventory[uid].paid = true
+call("BuyItem", b, 1, uid, 10)
+tradeAllowed[b] = true
+call("BuyItem", b, 1, uid, 10)
+check(count(a) == 1 and saves[b].coins == 40, "objet payé en Robux échangé sans autorisation")
+tradeAllowed[a] = true
+call("BuyItem", b, 1, uid, 10)
+check(count(a) == 0 and saves[b].coins == 30 and saves[a].coins == 70, "échange autorisé refusé")
+local kept = false
+for _, item in saves[b].inventory do
+	kept = kept or item.paid == true
+end
+check(kept, "origine de l'objet perdue pendant l'échange")
+saves[a].coins, saves[b].coins = 60, 40
+saves[b].inventory = { ["1"] = { id = "radio", level = 1 } }
 
 -- Enchère : surenchère, pièces réservées puis rendues, prolongation, gagnant.
 local listing
@@ -229,5 +253,38 @@ end
 check(saves[a].inventory[uid].listing == nil and b.attributes.Coins == 40, "départ du vendeur")
 advance(200)
 check(count(a) == 1 and total() == 300, "enchère encore active après le départ")
+
+-- Une enchère occupe un pilier, une vente à prix fixe une étagère : les places ne se mélangent pas.
+local freeSlot = load("Inventory").freeSlot
+local mixed = {
+	inventory = {
+		a = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } },
+		b = { id = "radio", level = 0, listing = { kind = "auction", slot = 1, price = 5 } },
+		c = { id = "radio", level = 0, listing = { kind = "auction", slot = 2, price = 5 } },
+	},
+}
+check(freeSlot(mixed, "shelf") == 2 and freeSlot(mixed, "auction") == 3, "places séparées")
+mixed.inventory.d = { id = "radio", level = 0, listing = { kind = "auction", slot = 3, price = 5 } }
+mixed.inventory.e = { id = "radio", level = 0, listing = { kind = "auction", slot = 4, price = 5 } }
+check(freeSlot(mixed, "auction") == nil, "4 enchères au plus")
+
+-- Objets équipés : 4 au plus, pas d'objet en vente.
+load("Equipment").init()
+local data = saves[c]
+data.inventory = { z = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } } }
+for index = 1, 5 do
+	data.inventory[`i{index}`] = { id = "radio", level = 0 }
+	call("EquipItem", c, `i{index}`, true)
+end
+check(data.inventory.i1.equipped == 1 and data.inventory.i4.equipped == 4, "4 objets équipés")
+check(data.inventory.i5.equipped == nil, "pas de cinquième")
+call("EquipItem", c, "i2", false)
+call("EquipItem", c, "z", true)
+check(
+	data.inventory.i2.equipped == nil and data.inventory.z.equipped == nil,
+	"retiré ; objet en vente refusé"
+)
+call("EquipItem", c, "i5", true)
+check(data.inventory.i5.equipped == 2, "place libérée réutilisée")
 
 print("Échanges OK")

@@ -1,6 +1,6 @@
 --!strict
--- Établi : l'objet est posé en 3D devant la caméra. On le tourne en glissant à côté, on le décrasse en
--- frottant dessus, étape par étape. Seul le résultat part au serveur, qui vérifie l'ordre et le paiement.
+-- Établi : l'objet est posé en 3D devant la caméra. On le tourne en glissant à côté (ou avec les boutons),
+-- on le décrasse en frottant dessus, étape par étape. Le grade de l'établi limite les raretés. Seul le résultat part au serveur, qui vérifie l'ordre et le paiement.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,8 +16,8 @@ local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
+local CardGrid = require(script.Parent.Parent.CardGrid)
 local Inventory = require(script.Parent.Parent.Inventory)
-local ItemCard = require(script.Parent.Parent.ItemCard)
 local ShopPrompts = require(script.Parent.Parent.ShopPrompts)
 local Ui = require(script.Parent.Parent.Ui)
 local Window = require(script.Parent.Parent.Window)
@@ -25,17 +25,22 @@ local Window = require(script.Parent.Parent.Window)
 type Spot = { part: BasePart, size: Vector3, offset: CFrame, health: number }
 
 local C = Style.Color
-local SPOT_COUNT = 18
-local SPOT_HEALTH = 160 -- pixels à frotter par tache
+local SPOT_COUNT = 12
+local SPOT_HEALTH = 70 -- pixels à frotter par tache
+local BRUSH = 0.11 -- rayon de la brosse, en part de la hauteur de l'écran
 local REPLY_TIMEOUT = 3
-local FORGIVEN = 0.08 -- part de saleté oubliée sans conséquence : pas de chasse à la dernière tache
+local FORGIVEN = 0.15 -- part de saleté oubliée sans conséquence : pas de chasse à la dernière tache
 local LIFT = 0.5 -- l'objet flotte un peu au-dessus du plateau
 local TURN_SPEED = 0.01
+local SPIN_SPEED = 5 -- radians par seconde, avec les boutons
+local LESSON_SPOTS = 3 -- taches à enlever pour la première leçon
+local LESSON_TURN = 220 -- pixels à glisser pour la deuxième
 -- Ce qu'on enlève : boue, voile terne, rouille.
 local SPOT_COLORS = { Color3.fromRGB(104, 70, 46), C.stoneDark, Color3.fromRGB(178, 84, 44) }
 
 local Restore = {}
 
+local busy = false
 local carriedUid: string? = nil
 local carried: Model? = nil
 
@@ -72,6 +77,11 @@ function Restore.carry(uid: string)
 	model.Parent = Workspace
 	carried = model
 	carriedUid = uid
+end
+
+-- Un objet est-il en cours de nettoyage ?
+function Restore.isBusy(): boolean
+	return busy
 end
 
 function Restore.isCarrying(): boolean
@@ -126,9 +136,15 @@ function Restore.start(gui: ScreenGui)
 	local center = CFrame.new()
 	local rotation = CFrame.new()
 	local waiting = false
+	local scrubHint = ""
 	local dragging: ("rub" | "turn")? = nil
 	local lastPosition = Vector2.zero
 	local connections: { RBXScriptConnection } = {}
+	local spin = 0 -- rotation restante demandée par les boutons
+	local lesson: ("rub" | "turn")? = nil
+	local lessonDone = false
+	local lessonCount = 0
+	local hiddenParts: { any } = {}
 	local close: () -> ()
 	local refresh: () -> ()
 
@@ -137,8 +153,35 @@ function Restore.start(gui: ScreenGui)
 	local picker = Window.new(gui, "Workbench", Toy.Tools.wash(), Vector2.new(736, 500), function()
 		renderPicker()
 	end)
-	local scroll = Ui.grid(picker.well, Vector2.new(ItemCard.Width, ItemCard.Height))
-	local empty = Ui.text(picker.well, "Nothing to restore. Smash some crates!", 26)
+	local function grade(): number
+		return math.max(1, Inventory.stat("BenchGrade"))
+	end
+	-- Grade de l'établi, toujours visible au-dessus des objets.
+	local gradeText = Ui.text(picker.well, "", 20, C.goldLight, 2.5)
+	gradeText.Position = UDim2.fromOffset(16, 6)
+	gradeText.Size = UDim2.new(1, -330, 0, 56)
+	gradeText.TextXAlignment = Enum.TextXAlignment.Left
+	local upgrade = Ui.button(
+		picker.well,
+		"",
+		UDim2.fromOffset(290, 52),
+		{ C.gold, C.goldDark },
+		20,
+		function()
+			Net.get("UpgradeBench"):FireServer()
+		end
+	)
+	upgrade.base.Position = UDim2.new(1, -304, 0, 8)
+	local list = Ui.frame(picker.well, "List", UDim2.new(1, 0, 1, -66))
+	list.Position = UDim2.fromOffset(0, 66)
+	local open: (itemUid: string) -> ()
+	local grid = CardGrid.new(list, function(entry)
+		open(entry.uid)
+	end, function(frame, entry)
+		local needed = Pricing.benchGrade(entry.item.id)
+		Ui.ribbon(frame, if needed > grade() then `Needs grade {needed}` else nil)
+	end)
+	local empty = Ui.text(list, "Nothing to restore. Smash some crates!", 26)
 	empty.Size = UDim2.new(1, -80, 1, 0)
 	empty.Position = UDim2.fromOffset(40, 0)
 
@@ -162,14 +205,75 @@ function Restore.start(gui: ScreenGui)
 	Ui.corner(bar, 11)
 	local fill = Ui.frame(bar, "Fill", UDim2.fromScale(0, 1), C.green)
 	Ui.corner(fill, 11)
-	local unlock = Ui.button(panel, "", UDim2.fromOffset(330, 54), { C.gold, C.goldDark }, 23, function()
-		Net.get("UnlockStep"):FireServer()
+	local needsGrade = false
+	local unlock = Ui.button(panel, "", UDim2.fromOffset(330, 54), { C.gold, C.goldDark }, 21, function()
+		Net.get(if needsGrade then "UpgradeBench" else "UnlockStep"):FireServer()
 	end)
 	unlock.base.Position = UDim2.fromOffset(30, 104)
 	local done = Ui.button(panel, "Done", UDim2.fromOffset(180, 54), { C.red, C.redDark }, 25, function()
 		close()
 	end)
 	done.base.Position = UDim2.fromOffset(410, 104)
+
+	-- Tourner sans glisser : un quart de tour par appui.
+	local purple = { C.purple, C.purpleDark }
+	local turnLeft = Ui.button(panel, "< Turn", UDim2.fromOffset(150, 54), purple, 23, function()
+		spin = -math.pi / 2
+	end)
+	turnLeft.base.Position = UDim2.fromOffset(30, 104)
+	local turnRight = Ui.button(panel, "Turn >", UDim2.fromOffset(150, 54), purple, 23, function()
+		spin = math.pi / 2
+	end)
+	turnRight.base.Position = UDim2.fromOffset(190, 104)
+	local function setTurnButtons(visible: boolean)
+		turnLeft.base.Visible = visible
+		turnRight.base.Visible = visible
+	end
+
+	-- Leçon du premier nettoyage : un gant montre le geste, et on avance quand le joueur l'a fait.
+	local lessonBox = Ui.frame(gui, "Lesson", UDim2.fromOffset(640, 96), C.ink)
+	lessonBox.AnchorPoint = Vector2.new(0.5, 0)
+	lessonBox.Position = UDim2.new(0.5, 0, 0, 12)
+	lessonBox.Visible = false
+	Ui.corner(lessonBox, 24)
+	Ui.outline(lessonBox, 5, C.gold)
+	Ui.autoScale(lessonBox)
+	local lessonTitle = Ui.text(lessonBox, "", 29, C.goldLight, 3)
+	lessonTitle.Size = UDim2.new(1, -24, 0, 44)
+	lessonTitle.Position = UDim2.fromOffset(12, 6)
+	local lessonText = Ui.text(lessonBox, "", 20, C.white, 2.5)
+	lessonText.Size = UDim2.new(1, -24, 0, 40)
+	lessonText.Position = UDim2.fromOffset(12, 48)
+	local hand = Ui.icon(gui, Toy.glove(), UDim2.fromOffset(84, 84))
+	hand.AnchorPoint = Vector2.new(0.5, 0.5)
+	hand.ZIndex = 4
+	hand.Visible = false
+	local help = Ui.button(panel, "?", UDim2.fromOffset(44, 44), { C.gold, C.goldDark }, 26, function()
+		lesson = "rub"
+		lessonCount = 0
+	end)
+	help.base.Position = UDim2.new(1, -54, 0, 8)
+
+	local function showLesson()
+		local current = if #spots > 0 then lesson else nil
+		lessonBox.Visible = current ~= nil
+		hand.Visible = current ~= nil
+		if not current then
+			return
+		end
+		local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		local hold = if touch then "Put your finger" else "Hold the click"
+		local swing = math.sin(os.clock() * 5)
+		if current == "rub" then
+			lessonTitle.Text = "1/2  CLEAN: scrub ON the item"
+			lessonText.Text = `{hold} on the item and rub the dirt spots away.`
+			hand.Position = UDim2.fromScale(0.5 + swing * 0.05, 0.42)
+		else
+			lessonTitle.Text = "2/2  TURN: drag NEXT TO the item"
+			lessonText.Text = `{hold} on the empty space beside the item, then drag.`
+			hand.Position = UDim2.fromScale(0.76 + swing * 0.07, 0.42)
+		end
+	end
 
 	local function unlockedSteps(): number
 		return math.max(1, Inventory.stat("UnlockedSteps"))
@@ -200,13 +304,14 @@ function Restore.start(gui: ScreenGui)
 		end
 		local pivot = current:GetPivot()
 		for index = 1, SPOT_COUNT do
-			local y = 1 - 2 * (index - 0.5) / SPOT_COUNT
+			-- Jamais dessous : ces taches seraient presque impossibles à trouver.
+			local y = 1 - 1.45 * (index - 0.5) / SPOT_COUNT
 			local angle = index * 2.39996
 			local flat = math.sqrt(1 - y * y)
 			local outward = Vector3.new(math.cos(angle) * flat, y, math.sin(angle) * flat)
 			local origin = pivot.Position + outward * 12
 			local position, normal = surfaceHit(current, origin, -outward * 24)
-			if position and normal then
+			if position and normal and normal.Y > -0.6 then
 				local part = Instance.new("Part")
 				part.Name = "Spot"
 				part.Anchored = true
@@ -219,7 +324,7 @@ function Restore.start(gui: ScreenGui)
 				local mesh = Instance.new("SpecialMesh")
 				mesh.MeshType = Enum.MeshType.Sphere
 				mesh.Parent = part
-				local width = 0.85 + (index % 3) * 0.2
+				local width = 1.05 + (index % 3) * 0.2
 				part.Size = Vector3.new(width, width * 0.8, 0.3)
 				local side = if math.abs(normal.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis
 				local world = CFrame.lookAt(position, position + normal, side)
@@ -280,6 +385,7 @@ function Restore.start(gui: ScreenGui)
 			return
 		end
 		waiting = false
+		setTurnButtons(false)
 		clearSpots()
 		if model then
 			model:Destroy()
@@ -307,6 +413,21 @@ function Restore.start(gui: ScreenGui)
 			showProgress()
 			return
 		end
+		-- L'établi doit avoir le grade de la rareté, avant toute question d'argent.
+		local needed = Pricing.benchGrade(item.id)
+		needsGrade = needed > grade()
+		if needsGrade then
+			local nextGrade = Config.BenchGrades[grade() + 1]
+			title.Text = `{Config.BenchGrades[needed].rarity} items need a grade {needed} workbench`
+			hint.Text = `Yours is grade {grade()}. Each grade cleans one more rarity.`
+			unlock.base.Visible = true
+			unlock.set(
+				`Grade {grade() + 1}: {Format.coins(nextGrade.cost)}`,
+				Inventory.coins() >= nextGrade.cost
+			)
+			fill.Size = UDim2.fromScale(0, 1)
+			return
+		end
 		local locked = step > unlockedSteps()
 		unlock.base.Visible = locked
 		if locked then
@@ -324,7 +445,13 @@ function Restore.start(gui: ScreenGui)
 			fill.Size = UDim2.fromScale(0, 1)
 			return
 		end
-		hint.Text = `Scrub the item, drag around it to turn it. Cost: {Format.coins(cost)}`
+		scrubHint = `Scrub ON the item, drag NEXT TO it to turn. Cost: {Format.coins(cost)}`
+		hint.Text = scrubHint
+		if Inventory.stat("ItemsRefined") == 0 and not lessonDone and not lesson then
+			lesson = "rub"
+			lessonCount = 0
+		end
+		setTurnButtons(true)
 		buildTool(step)
 		addSpots(step)
 		showProgress()
@@ -341,14 +468,45 @@ function Restore.start(gui: ScreenGui)
 		return surfaceHit(current, ray.Origin, ray.Direction * 40)
 	end
 
+	-- Taches tournées vers la caméra et proches du pointeur à l'écran. Viser juste à côté suffit.
+	local function spotsNear(position: Vector2, radius: number): { number }
+		local camera = Workspace.CurrentCamera
+		local found: { number } = {}
+		if not camera then
+			return found
+		end
+		for index, spot in spots do
+			local cframe = spot.part.CFrame
+			if cframe.LookVector:Dot((camera.CFrame.Position - cframe.Position).Unit) > 0.05 then
+				local point = camera:WorldToScreenPoint(cframe.Position)
+				if (Vector2.new(point.X, point.Y) - position).Magnitude < radius then
+					table.insert(found, index)
+				end
+			end
+		end
+		return found
+	end
+
+	local function brushRadius(): number
+		local camera = Workspace.CurrentCamera
+		return if camera then camera.ViewportSize.Y * BRUSH else 80
+	end
+
 	local function rub(position: Vector2, distance: number)
 		-- Étape finie pendant le geste : rien à frotter tant que la suivante n'a pas commencé.
 		if #spots == 0 then
 			return
 		end
 		local brush, emitter = tool, bubbles
-		local hit, normal = pointAt(position)
-		if not hit or not normal then
+		local near = spotsNear(position, brushRadius())
+		local onSurface, outward = pointAt(position)
+		local hit: Vector3, normal: Vector3
+		if onSurface and outward then
+			hit, normal = onSurface, outward
+		elseif near[1] then
+			local cframe = spots[near[1]].part.CFrame
+			hit, normal = cframe.Position, cframe.LookVector
+		else
 			if brush then
 				brush.Parent = nil
 			end
@@ -361,23 +519,28 @@ function Restore.start(gui: ScreenGui)
 			)
 			brush.Parent = Workspace
 		end
-		for index = #spots, 1, -1 do
-			local spot = spots[index]
-			if (spot.part.Position - hit).Magnitude < 1.4 then
-				spot.health -= distance
-				if emitter then
-					emitter:Emit(1)
-				end
-				if spot.health <= 0 then
-					spot.part:Destroy()
-					table.remove(spots, index)
-				else
-					spot.part.Size = spot.size * (0.35 + 0.65 * spot.health / SPOT_HEALTH)
-				end
+		if emitter and #near > 0 then
+			emitter:Emit(1)
+		end
+		for order = #near, 1, -1 do
+			local spot = spots[near[order]]
+			spot.health -= distance
+			if spot.health <= 0 then
+				spot.part:Destroy()
+				table.remove(spots, near[order])
+				lessonCount += 1
+			else
+				spot.part.Size = spot.size * (0.35 + 0.65 * spot.health / SPOT_HEALTH)
 			end
+		end
+		if lesson == "rub" and lessonCount >= LESSON_SPOTS then
+			lesson = "turn"
+			lessonCount = 0
 		end
 		if showProgress() and not waiting and uid then
 			waiting = true
+			lesson = nil
+			lessonDone = true
 			clearSpots()
 			if emitter then
 				emitter:Emit(40)
@@ -420,10 +583,19 @@ function Restore.start(gui: ScreenGui)
 		if root and root:IsA("BasePart") then
 			root.Anchored = hidden
 		end
-		for _, part in character:GetDescendants() do
-			if part:IsA("BasePart") or part:IsA("Decal") then
-				(part :: any).LocalTransparencyModifier = if hidden then 1 else 0
+		if #hiddenParts == 0 or not hidden then
+			table.clear(hiddenParts)
+			for _, part in character:GetDescendants() do
+				if part:IsA("BasePart") or part:IsA("Decal") then
+					table.insert(hiddenParts, part)
+				end
 			end
+		end
+		for _, part in hiddenParts do
+			part.LocalTransparencyModifier = if hidden then 1 else 0
+		end
+		if not hidden then
+			table.clear(hiddenParts)
 		end
 	end
 
@@ -432,6 +604,11 @@ function Restore.start(gui: ScreenGui)
 			return
 		end
 		panel.Visible = false
+		busy = false
+		lessonBox.Visible = false
+		hand.Visible = false
+		lesson = nil
+		spin = 0
 		uid = nil
 		dragging = nil
 		for _, connection in connections do
@@ -458,7 +635,7 @@ function Restore.start(gui: ScreenGui)
 		end
 	end
 
-	local function open(itemUid: string)
+	open = function(itemUid: string)
 		local camera = Workspace.CurrentCamera
 		if not bench or not camera then
 			return
@@ -469,6 +646,7 @@ function Restore.start(gui: ScreenGui)
 		uid = itemUid
 		rotation = CFrame.Angles(0, math.rad(20), 0)
 		panel.Visible = true
+		busy = true
 		refresh()
 		if not panel.Visible then
 			return
@@ -488,7 +666,9 @@ function Restore.start(gui: ScreenGui)
 					return
 				end
 				lastPosition = Vector2.new(input.Position.X, input.Position.Y)
-				dragging = if pointAt(lastPosition) and #spots > 0 then "rub" else "turn"
+				local onItem = #spots > 0
+					and (pointAt(lastPosition) ~= nil or #spotsNear(lastPosition, brushRadius() * 0.6) > 0)
+				dragging = if onItem then "rub" else "turn"
 			end)
 		)
 		table.insert(
@@ -510,6 +690,13 @@ function Restore.start(gui: ScreenGui)
 						* CFrame.fromAxisAngle(view.RightVector, delta.Y * TURN_SPEED)
 					rotation = (turn * rotation):Orthonormalize()
 					placeModel()
+					if lesson == "turn" then
+						lessonCount += delta.Magnitude
+						if lessonCount >= LESSON_TURN then
+							lesson = nil
+							lessonDone = true
+						end
+					end
 				elseif dragging == "rub" then
 					-- Plafond par mouvement : un grand geste ne nettoie pas tout d'un coup.
 					rub(position, math.min(delta.Magnitude, 45))
@@ -530,7 +717,23 @@ function Restore.start(gui: ScreenGui)
 		-- Le contrôleur de caméra remet le personnage visible à chaque image.
 		table.insert(
 			connections,
-			RunService.RenderStepped:Connect(function()
+			RunService.RenderStepped:Connect(function(delta)
+				if spin ~= 0 and model then
+					local turn = math.sign(spin) * math.min(math.abs(spin), delta * SPIN_SPEED)
+					spin -= turn
+					local view = (center:Inverse() * camera.CFrame).Rotation
+					rotation = (CFrame.fromAxisAngle(view.UpVector, turn) * rotation):Orthonormalize()
+					placeModel()
+				end
+				-- Plus rien à frotter de ce côté : on le dit.
+				if #spots > 0 and not lesson then
+					local hidden = #spotsNear(Vector2.zero, math.huge) == 0
+					local text = if hidden then "Turn it: the dirt is on the other side!" else scrubHint
+					if hint.Text ~= text then
+						hint.Text = text
+					end
+				end
+				showLesson()
 				local character = Players.LocalPlayer.Character
 				-- Téléporté ailleurs pendant le nettoyage : on range.
 				if
@@ -554,13 +757,26 @@ function Restore.start(gui: ScreenGui)
 		if not picker.isOpen() then
 			return
 		end
-		Ui.clear(scroll)
-		local entries = Inventory.list(canRestore)
-		for index, entry in entries do
-			ItemCard.new(scroll, entry.item, function()
-				open(entry.uid)
-			end).LayoutOrder = index
+		local current = grade()
+		local nextGrade = Config.BenchGrades[current + 1]
+		gradeText.Text = `Workbench grade {current}\nCleans: {if current == 1
+			then "Common items only"
+			else `up to {Config.BenchGrades[current].rarity}`}`
+		upgrade.base.Visible = nextGrade ~= nil
+		if nextGrade then
+			upgrade.set(
+				`+ {nextGrade.rarity}: {Format.coins(nextGrade.cost)}`,
+				Inventory.coins() >= nextGrade.cost
+			)
 		end
+		-- D'abord ce que l'établi sait nettoyer.
+		local entries = Inventory.list(canRestore)
+		local ready: { Inventory.Entry }, later: { Inventory.Entry } = {}, {}
+		for _, entry in entries do
+			table.insert(if Pricing.benchGrade(entry.item.id) <= current then ready else later, entry)
+		end
+		table.move(later, 1, #later, #ready + 1, ready)
+		grid.update(ready)
 		empty.Visible = #entries == 0
 	end
 
@@ -592,12 +808,14 @@ function Restore.start(gui: ScreenGui)
 	end)
 	-- Argent gagné ou étape débloquée : réévaluer seulement si rien n'est en train d'être frotté.
 	local function onMoney()
+		renderPicker()
 		if panel.Visible and not waiting and #spots == 0 then
 			refresh()
 		end
 	end
 	Players.LocalPlayer:GetAttributeChangedSignal("Coins"):Connect(onMoney)
 	Players.LocalPlayer:GetAttributeChangedSignal("UnlockedSteps"):Connect(onMoney)
+	Players.LocalPlayer:GetAttributeChangedSignal("BenchGrade"):Connect(onMoney)
 	Players.LocalPlayer.CharacterAdded:Connect(function()
 		close()
 		removeCarried()
