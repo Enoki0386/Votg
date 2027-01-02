@@ -326,64 +326,154 @@ end
 Toy.triangle = triangle
 
 -- Logo : un croissant de lune pastel, une étoile en son centre, posés sur de petits nuages.
--- Bac de traversée, proue vers -Z, pont à y = 0 (la coque descend sous l'eau).
+-- Grand voilier de traversée, proue vers -Z, pont à y = 0 (la coque descend sous l'eau).
 function Toy.ferry(): { Piece }
-	local hull, trim = C.teal, C.tealDark
-	local pieces: { Piece } = {
-		box(11, 2.4, 26, 0, -3.4, 2, trim),
-		box(13, 1.8, 28, 0, -1.4, 2, hull),
-		box(13.6, 0.5, 28.4, 0, -0.5, 2, C.white),
-		box(12.4, 0.4, 27.4, 0, -0.1, 2, C.woodLight),
-	}
-	-- Proue en pointe : deux pans coupés par étage, posés à plat.
+	local keel, hull, trim = C.dark, C.teal, C.tealDark
+	local pieces: { Piece } = {}
+	local function add(...: { Piece })
+		for _, piece in join(...) do
+			table.insert(pieces, piece)
+		end
+	end
+
+	-- Coque en quatre bandes qui s'évasent, et sa proue en pointe.
 	local function bow(width: number, height: number, length: number, y: number, color: Color3)
 		for _, side in { -1, 1 } do
 			table.insert(pieces, {
 				kind = "Wedge" :: Kind,
 				size = Vector3.new(height, width / 2, length),
-				cframe = place(side * width / 4, y, -12 - length / 2, 0, 0, -side * 90),
+				cframe = place(side * width / 4, y, -14 - length / 2, 0, 0, -side * 90),
 				color = color,
 			})
 		end
 	end
-	bow(11, 2.4, 6, -3.4, trim)
-	bow(13, 1.8, 7.5, -1.4, hull)
-	bow(13.6, 0.5, 8, -0.5, C.white)
-	bow(12.4, 0.4, 7.2, -0.1, C.woodLight)
-	-- Garde-corps, sauf à la passerelle (côté -X, au milieu).
+	local bands = {
+		{ width = 12, height = 2, y = -4.4, length = 6, color = keel },
+		{ width = 14.6, height = 1.8, y = -2.5, length = 8.5, color = trim },
+		{ width = 16, height = 1.2, y = -1.1, length = 10, color = hull },
+		{ width = 16.4, height = 0.3, y = -0.45, length = 10.4, color = C.gold },
+		{ width = 16.8, height = 0.5, y = -0.05, length = 10.8, color = C.white },
+		{ width = 15.6, height = 0.2, y = 0.22, length = 9.8, color = C.woodLight },
+	}
+	for _, band in bands do
+		add({ box(band.width, band.height, 32, 0, band.y, 2, band.color) })
+		bow(band.width, band.height, band.length, band.y, band.color)
+	end
+	-- Lattes du pont.
+	for x = -6, 6, 2 do
+		add({ box(0.15, 0.05, 31, x, 0.34, 2, C.wood) })
+	end
+
 	for _, side in { -1, 1 } do
-		for z = -10, 16, 4 do
+		-- Garde-corps, ouvert à la passerelle (côté -X).
+		for z = -13, 7, 4 do
 			if side == 1 or math.abs(z - 2) > 3 then
-				table.insert(pieces, box(0.4, 2, 0.4, side * 6.2, 1, z, C.white))
+				add({
+					box(0.45, 2.2, 0.45, side * 7.7, 1.3, z, C.white),
+					ball(0.8, 0.8, 0.8, side * 7.7, 2.7, z, C.gold),
+				})
 			end
 		end
 		if side == 1 then
-			table.insert(pieces, box(0.5, 0.35, 26.6, 6.2, 2.1, 3, C.woodDark))
+			add({ box(0.55, 0.4, 22, 7.7, 2.3, -3, C.woodDark) })
 		else
-			table.insert(pieces, box(0.5, 0.35, 8.6, -6.2, 2.1, -6, C.woodDark))
-			table.insert(pieces, box(0.5, 0.35, 10.6, -6.2, 2.1, 11, C.woodDark))
+			add({
+				box(0.55, 0.4, 12.4, -7.7, 2.3, -8, C.woodDark),
+				box(0.55, 0.4, 2.6, -7.7, 2.3, 7, C.woodDark),
+			})
 		end
-		-- Bouées.
-		for _, z in { -7, 11 } do
-			table.insert(pieces, cyl("X", 2.4, 0.6, side * 6.75, -0.2, z, C.red))
-			table.insert(pieces, cyl("X", 1.1, 0.7, side * 6.75, -0.2, z, C.white))
+		-- Hublots cerclés d'or, bouées.
+		for z = -10, 14, 6 do
+			add({
+				cyl("X", 1.5, 0.3, side * 8.05, -1.2, z, C.gold),
+				neon(cyl("X", 0.9, 0.4, side * 8.08, -1.2, z, C.goldLight)),
+			})
+		end
+		for _, z in { -6, 10 } do
+			add({
+				cyl("X", 2.6, 0.6, side * 8.5, 0.5, z, C.red),
+				cyl("X", 1.2, 0.7, side * 8.5, 0.5, z, C.white),
+			})
 		end
 	end
-	return join(pieces, {
-		-- Cabine à l'arrière.
-		box(8.4, 5, 6, 0, 2.5, 12, C.wall),
-		box(9.4, 0.7, 7.2, 0, 5.3, 12, C.purple),
-		box(7, 0.8, 5, 0, 6, 12, C.purpleDark),
-		neon(box(5.6, 1.8, 0.2, 0, 3.2, 8.9, C.goldLight)),
-		box(0.3, 1.8, 0.3, 0, 3.2, 8.8, C.dark),
-		-- Mât, vergue et voile frappée d'une étoile.
-		box(0.8, 17, 0.8, 0, 8.5, -3, C.woodDark),
-		box(10, 0.5, 0.5, 0, 15.4, -3, C.woodDark),
-		box(8.6, 8.6, 0.3, 0, 10.8, -3.6, C.white),
-		box(8.6, 1.4, 0.4, 0, 14.3, -3.6, C.pink),
-		box(8.6, 1.4, 0.4, 0, 7.3, -3.6, C.blue),
-		box(2.6, 1, 0.2, 1.5, 17, -3, C.pink),
-	}, star(2.3, 0.4, 0, 10.8, -3.9, C.gold), star(0.8, 0.8, 0, 17.8, -3, C.goldLight))
+
+	-- Château arrière : la cabine, son toit rayé, et la barre sur la terrasse.
+	add({
+		box(13, 5.4, 9, 0, 3, 13.5, C.wall),
+		box(13.6, 0.5, 9.6, 0, 0.6, 13.5, C.woodDark),
+		box(14.6, 0.6, 10.8, 0, 6, 13.5, C.purple),
+		box(3, 3.8, 0.3, 0, 2.2, 8.9, C.woodDark),
+		ball(0.5, 0.5, 0.4, 0.8, 2.2, 8.7, C.gold),
+	})
+	for _, x in { -4.2, 4.2 } do
+		add({
+			box(3, 2.4, 0.3, x, 3.2, 8.9, C.white),
+			neon(box(2.5, 1.9, 0.4, x, 3.2, 8.9, C.goldLight)),
+			box(0.2, 1.9, 0.5, x, 3.2, 8.9, C.dark),
+		})
+	end
+	for _, side in { -1, 1 } do
+		for z = 11, 16, 5 do
+			add({ neon(box(0.4, 1.9, 2.5, side * 6.55, 3.2, z, C.goldLight)) })
+		end
+		for z = 9, 18, 3 do
+			add({ box(0.35, 1.6, 0.35, side * 6.9, 7.1, z, C.white) })
+		end
+		add({ box(0.45, 0.35, 10, side * 6.9, 8, 13.5, C.woodDark) })
+	end
+	for x = -6, 6, 2 do
+		add({ box(1, 0.35, 1.2, x, 6, 8.2, if x % 4 == 0 then C.pink else C.white) })
+	end
+	add({
+		box(0.6, 2.2, 0.6, 0, 7.4, 12, C.woodDark),
+		cyl("Z", 2.6, 0.4, 0, 8.8, 12, C.woodDark),
+		cyl("Z", 1.6, 0.5, 0, 8.8, 12, C.gold),
+		box(3.4, 0.3, 0.3, 0, 8.8, 12, C.wood),
+		box(0.3, 3.4, 0.3, 0, 8.8, 12, C.wood),
+	})
+
+	-- Deux voiles à bandes, dans l'axe du bateau.
+	local function sail(mast: number, bottom: number, top: number, reach: number, colors: { Color3 })
+		local count = #colors
+		local function point(share: number, far: boolean): Vector2
+			local y = bottom + (top - bottom) * share
+			return Vector2.new(if far then mast + reach * (1 - share) else mast, y)
+		end
+		for index, color in colors do
+			local low, high = (index - 1) / count, index / count
+			local cloth = join(
+				triangle(point(low, false), point(low, true), point(high, false), 0.3, 0, color),
+				triangle(point(low, true), point(high, true), point(high, false), 0.3, 0, color)
+			)
+			for _, piece in cloth do
+				piece.cframe = CFrame.Angles(0, -math.pi / 2, 0) * piece.cframe
+				table.insert(pieces, piece)
+			end
+		end
+	end
+	sail(-0.5, 5, 24, 8.6, { C.white, C.pink, C.white, C.blue, C.white })
+	sail(-2, 5, 20, -11, { C.white, C.purple, C.white, C.pink })
+	add({
+		box(1, 27, 1, 0, 13.5, -1.2, C.woodDark),
+		box(0.6, 0.6, 10, 0, 4.4, 4, C.woodDark),
+		box(2.6, 0.8, 2.6, 0, 0.8, -1.2, C.woodDark),
+		box(0.2, 1.6, 3.6, 0, 26, 0.8, C.pink),
+	}, star(1.1, 1, 0, 27.8, -1.2, C.goldLight))
+
+	-- Guirlande d'étoiles, du mât à la cabine.
+	for index = 1, 5 do
+		local share = index / 6
+		local y = 24 - 16 * share - math.sin(share * math.pi) * 2.4
+		local z = -1.2 + 18 * share
+		local tint = ({ C.gold, C.pink, C.blue })[index % 3 + 1]
+		local lantern = star(0.75, 0.5, 0, 0, 0, tint)
+		for _, piece in lantern do
+			piece.cframe = CFrame.new(0, y, z) * CFrame.Angles(0, math.pi / 2, 0) * piece.cframe
+			piece.material = Enum.Material.Neon
+			table.insert(pieces, piece)
+		end
+	end
+	return pieces
 end
 
 function Toy.emblem(): { Piece }

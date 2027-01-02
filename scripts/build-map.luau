@@ -22,7 +22,7 @@ local GROUND_CENTER = Vector3.new(0, -2, 89)
 -- Quai au bout de l'avenue, à l'opposé du garage.
 local BACK_EDGE = GROUND_CENTER.Z + GROUND_SIZE.Z / 2
 local PIER_HALF = 8
-local PIER_END = BACK_EDGE + 70
+local PIER_END = BACK_EDGE + 80
 local TILE = 18
 local PLAZA_DIAMETER = 60
 -- Sols de l'île : béton pastel, bordures d'acier.
@@ -1230,7 +1230,7 @@ local function buildHarbor(parent)
 	end
 
 	-- Garde-corps, ouvert à la passerelle, à droite.
-	local boatZ = PIER_END - 18
+	local boatZ = PIER_END - 22
 	local function rail(x, z1, z2)
 		local length, middle = z2 - z1, (z1 + z2) / 2
 		for z = z1, z2, length / math.ceil(length / 7) do
@@ -1254,11 +1254,14 @@ local function buildHarbor(parent)
 	blocker(decor, Vector3.new(PIER_HALF * 2, 30, 0.6), CFrame.new(0, 15, PIER_END - 0.4))
 
 	-- Le bac, amarré contre le quai. On ne monte à bord que par la traversée.
-	local boatX = PIER_HALF + 9
+	local boatX = PIER_HALF + 10.5
 	prop(decor, "Ferry", Toy.ferry(), CFrame.new(boatX, 0.6, boatZ), 1)
+	-- La lune du logo, en figure de proue.
+	local figurehead = CFrame.new(boatX, 0.2, boatZ - 25.5) * CFrame.Angles(0, math.pi / 2, 0)
+	prop(decor, "FerryLogo", Toy.emblem(), figurehead, 0.85)
 	blocker(decor, Vector3.new(0.6, 30, 7), CFrame.new(PIER_HALF + 0.2, 15, boatZ + 2))
 	Toy.build(decor, {
-		Toy.box(4.4, 0.4, 4.6, PIER_HALF + 1.2, 0.6, boatZ + 2, C.woodLight),
+		Toy.box(4.4, 0.4, 4.6, PIER_HALF + 1.2, 0.8, boatZ + 2, C.woodLight),
 		Toy.box(4.4, 0.3, 0.3, PIER_HALF + 1.2, 2.4, boatZ - 0.2, C.woodDark),
 		Toy.box(4.4, 0.3, 0.3, PIER_HALF + 1.2, 2.4, boatZ + 4.2, C.woodDark),
 	}, CFrame.new())
