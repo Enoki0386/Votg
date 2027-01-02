@@ -14,7 +14,12 @@ local RateLimit = require(script.Parent.RateLimit)
 local Equipment = {}
 
 function Equipment.damage(data: Types.PlayerSave): number
-	return math.round(Config.BaseDamage * (1 + Pricing.totalEffect(data.inventory, "power")))
+	return math.round(Config.BaseDamage * (1 + Pricing.boost(data, "power")))
+end
+
+-- Dégâts affichés à l'écran, à refaire quand un objet ou un pet change.
+function Equipment.publish(player: Player, data: Types.PlayerSave)
+	player:SetAttribute("Damage", Equipment.damage(data))
 end
 
 local function equip(player: Player, uid: unknown, wanted: unknown)
@@ -51,9 +56,7 @@ local function equip(player: Player, uid: unknown, wanted: unknown)
 end
 
 function Equipment.init()
-	Inventory.onChanged(function(player, data)
-		player:SetAttribute("Damage", Equipment.damage(data))
-	end)
+	Inventory.onChanged(Equipment.publish)
 	local allowed = RateLimit.new(0.15)
 	Net.get("EquipItem").OnServerEvent:Connect(function(player, uid, wanted)
 		if allowed(player) then

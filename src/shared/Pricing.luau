@@ -3,6 +3,7 @@
 -- Le serveur décide avec ces fonctions ; le client s'en sert seulement pour afficher.
 local Config = require(script.Parent.Config)
 local Items = require(script.Parent.Items)
+local Pets = require(script.Parent.Pets)
 local Types = require(script.Parent.Types)
 
 local Pricing = {}
@@ -51,6 +52,11 @@ function Pricing.totalEffect(inventory: Types.Inventory, effect: Types.EffectId)
 		end
 	end
 	return total
+end
+
+-- Bonus complet du joueur pour un effet : objets équipés et pets.
+function Pricing.boost(data: Types.PlayerSave, effect: Types.EffectId): number
+	return Pricing.totalEffect(data.inventory, effect) + Pets.total(data.pets, effect)
 end
 
 -- Grade d'établi nécessaire pour travailler cet objet.

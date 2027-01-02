@@ -133,7 +133,8 @@ local function newPlayer(id, coins)
 	end
 	players[id] = player
 	plots[player] = {}
-	saves[player] = { coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {} }
+	saves[player] =
+		{ coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {}, pets = {} }
 	return player
 end
 
@@ -286,5 +287,31 @@ check(
 )
 call("EquipItem", c, "i5", true)
 check(data.inventory.i5.equipped == 2, "place libérée réutilisée")
+
+-- Pets : payés une seule fois, 3 au plus derrière le joueur, bonus comptés par le serveur.
+load("PetShop").init()
+data.inventory, data.pets, data.coins = {}, {}, 499
+call("BuyPet", c, "cat")
+check(next(data.pets) == nil and data.coins == 499, "pet acheté sans assez de pièces")
+data.coins = 1000000
+call("BuyPet", c, "unicorn")
+call("BuyPet", c, 12)
+call("EquipPet", c, "cat", true)
+check(next(data.pets) == nil and data.coins == 1000000, "pet inconnu ou non possédé accepté")
+call("BuyPet", c, "cat")
+call("BuyPet", c, "cat")
+check(data.pets.cat == true and data.coins == 999500, "pet payé deux fois")
+call("BuyPet", c, "puppy")
+check(c.attributes.Damage == 29 and c.attributes.Pets == "cat+,puppy+", "bonus de dégâts du pet")
+call("BuyPet", c, "raccoon")
+call("BuyPet", c, "dragon")
+check(data.pets.raccoon == true and data.pets.dragon == false, "pas de quatrième pet équipé")
+call("EquipPet", c, "dragon", true)
+check(data.pets.dragon == false, "quatrième pet refusé")
+call("EquipPet", c, "puppy", false)
+call("EquipPet", c, "dragon", true)
+check(data.pets.dragon == true and c.attributes.Damage == 44, "pet échangé, dégâts recalculés")
+call("EquipPet", c, "dragon", "oui")
+check(data.pets.dragon == true, "valeur invalide acceptée")
 
 print("Échanges OK")

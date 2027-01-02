@@ -97,9 +97,9 @@ local function visit(
 	end
 end
 
--- Ce que paie un client : le prix affiché, plus le bonus « Charm » des objets équipés.
+-- Ce que paie un client : le prix affiché, plus le bonus « Charm » des objets équipés et des pets.
 function Market.payment(data: Types.PlayerSave, price: number): number
-	return math.round(price * (1 + Pricing.totalEffect(data.inventory, "charm")))
+	return math.round(price * (1 + Pricing.boost(data, "charm")))
 end
 
 local function complete(player: Player, uid: string, listing: Types.Listing)

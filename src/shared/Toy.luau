@@ -1435,6 +1435,152 @@ function Toy.car(color: Color3, dark: Color3): { Piece }
 	return pieces
 end
 
+-- Pets : corps en blocs, grosse tête, face vers -Z. main : pelage ; light : museau ; dark : pattes.
+local function critter(main: Color3, light: Color3, dark: Color3): { Piece }
+	local pieces = join(rounded("Z", 2.2, 1.8, 1.5, 0.3, 0, 2.2, -0.7, main), {
+		box(1.5, 1.1, 1.8, 0, 0.95, 0.5, main),
+		box(1, 0.6, 0.3, 0, 1.75, -1.55, light),
+		box(0.3, 0.2, 0.2, 0, 1.98, -1.68, C.ink),
+	})
+	for _, side in { -1, 1 } do
+		table.insert(pieces, box(0.3, 0.46, 0.14, side * 0.62, 2.35, -1.45, C.ink))
+		table.insert(pieces, box(0.13, 0.16, 0.1, side * 0.56, 2.45, -1.52, C.white))
+		table.insert(pieces, box(0.5, 0.5, 0.5, side * 0.48, 0.25, -0.1, dark))
+		table.insert(pieces, box(0.5, 0.5, 0.5, side * 0.48, 0.25, 1.1, dark))
+	end
+	return pieces
+end
+
+-- Oreilles pointues, avec l'intérieur d'une autre couleur.
+local function ears(height: number, outer: Color3, inner: Color3): { Piece }
+	local pieces: { Piece } = {}
+	for _, side in { -1, 1 } do
+		local function ear(grow: number, z: number, color: Color3)
+			local base = Vector2.new(side * 0.68, 2.95)
+			for _, piece in
+				triangle(
+					base + Vector2.new(-0.42 * grow, 0),
+					base + Vector2.new(0.42 * grow, 0),
+					base + Vector2.new(side * 0.12, height * grow),
+					0.4,
+					z,
+					color
+				)
+			do
+				table.insert(pieces, piece)
+			end
+		end
+		ear(1, -0.6, outer)
+		ear(0.6, -0.68, inner)
+	end
+	return pieces
+end
+
+local pets: { [string]: () -> { Piece } } = {
+	cat = function()
+		return join(critter(C.orange, C.wall, C.wall), ears(0.85, C.orange, C.pink), {
+			box(0.24, 0.5, 0.2, 0, 2.95, -1.42, C.orangeDark),
+			box(0.2, 0.36, 0.2, -0.36, 3, -1.42, C.orangeDark),
+			box(0.2, 0.36, 0.2, 0.36, 3, -1.42, C.orangeDark),
+			box(1.6, 0.16, 0.3, 0, 1.5, 0.5, C.orangeDark),
+			box(1.6, 0.16, 0.3, 0, 1.5, 1.1, C.orangeDark),
+			box(0.34, 0.34, 1, 0, 1.35, 1.8, C.orange, -25),
+			box(0.34, 1.1, 0.34, 0, 2, 2.2, C.orange),
+			box(0.36, 0.36, 0.36, 0, 2.65, 2.2, C.orangeDark),
+		})
+	end,
+	puppy = function()
+		return join(critter(C.woodLight, C.white, C.white), {
+			box(0.4, 1.3, 0.9, -1.25, 2.35, -0.65, C.woodDark, 0, 0, -10),
+			box(0.4, 1.3, 0.9, 1.25, 2.35, -0.65, C.woodDark, 0, 0, 10),
+			box(0.75, 0.85, 0.1, 0.62, 2.4, -1.42, C.wood),
+			box(0.36, 0.36, 0.12, 0.05, 1.42, -1.62, C.pink),
+			box(1.62, 0.26, 1.2, 0, 1.38, -0.1, C.red),
+			box(0.36, 0.36, 0.12, 0, 1.1, -0.72, C.gold),
+			box(0.36, 1, 0.36, 0, 1.75, 1.5, C.woodLight, 30),
+		})
+	end,
+	raccoon = function()
+		local pieces = critter(C.stone, C.white, C.rubber)
+		for _, side in { -1, 1 } do
+			table.insert(pieces, box(0.8, 0.66, 0.1, side * 0.66, 2.3, -1.42, C.rubber, 0, 0, side * -12))
+			table.insert(pieces, box(0.66, 0.16, 0.12, side * 0.62, 2.76, -1.43, C.white, 0, 0, side * -12))
+			table.insert(pieces, box(0.6, 0.56, 0.4, side * 0.72, 3.25, -0.6, C.rubber))
+			table.insert(pieces, box(0.34, 0.3, 0.1, side * 0.72, 3.22, -0.82, C.white))
+		end
+		for index = 0, 3 do
+			local color = if index % 2 == 0 then C.stone else C.rubber
+			table.insert(pieces, box(0.8, 0.8, 0.46, 0, 1.15 + index * 0.24, 1.6 + index * 0.38, color, -30))
+		end
+		return pieces
+	end,
+	otter = function()
+		local pieces = critter(C.woodDark, C.woodLight, C.woodDark)
+		for _, side in { -1, 1 } do
+			table.insert(pieces, box(0.34, 0.4, 0.4, side * 1.05, 2.95, -0.6, C.woodDark))
+			table.insert(pieces, box(0.5, 0.24, 0.1, side * 0.75, 1.8, -1.5, C.woodLight))
+		end
+		-- Mousse sur la tête, bulles et éponge.
+		return join(pieces, {
+			box(0.9, 0.3, 1.5, 0, 0.6, 1.9, C.woodDark, 8),
+			ball(0.9, 0.9, 0.9, 0, 3.25, -0.7, C.white),
+			ball(0.64, 0.64, 0.64, -0.52, 3.15, -0.8, C.white),
+			ball(0.64, 0.64, 0.64, 0.5, 3.15, -0.6, C.blueLight),
+			ball(0.44, 0.44, 0.44, 0.15, 3.75, -0.7, C.blueLight),
+			box(1.7, 0.5, 0.9, 0, 1.72, 0.7, C.gold),
+			box(1.7, 0.16, 0.9, 0, 2.02, 0.7, C.green),
+		})
+	end,
+	fox = function()
+		return join(critter(C.gold, C.white, C.goldDark), ears(1.15, C.gold, C.goldDark), {
+			box(0.6, 0.5, 0.12, -0.78, 1.72, -1.42, C.white),
+			box(0.6, 0.5, 0.12, 0.78, 1.72, -1.42, C.white),
+			box(1, 0.8, 0.3, 0, 1.1, -0.45, C.white),
+			box(0.7, 0.7, 0.8, 0, 1.2, 1.7, C.gold, -35),
+			box(1.05, 1.05, 1.1, 0, 1.75, 2.3, C.gold, -35),
+			box(0.8, 0.8, 0.6, 0, 2.35, 2.95, C.white, -35),
+		}, star(0.42, 0.14, 0, 2.95, -1.45, C.white, 0, 4, 0.4))
+	end,
+	dragon = function()
+		local pieces = critter(C.purple, C.blueLight, C.purpleDark)
+		for _, side in { -1, 1 } do
+			table.insert(pieces, box(0.3, 0.8, 0.3, side * 0.62, 3.4, -0.4, C.goldLight, 20, 0, side * -14))
+			-- Ailes dressées, en deux pans.
+			for _, piece in
+				join(
+					triangle(
+						Vector2.new(side * 0.7, 1.3),
+						Vector2.new(side * 1.5, 3.3),
+						Vector2.new(side * 2.5, 1.9),
+						0.16,
+						0.7,
+						C.blueLight
+					),
+					triangle(
+						Vector2.new(side * 1.5, 3.3),
+						Vector2.new(side * 3.1, 3.1),
+						Vector2.new(side * 2.5, 1.9),
+						0.16,
+						0.7,
+						C.blue
+					)
+				)
+			do
+				table.insert(pieces, piece)
+			end
+		end
+		return join(pieces, {
+			box(0.24, 0.5, 0.5, 0, 3.2, -0.5, C.pink, 45),
+			box(0.24, 0.5, 0.5, 0, 1.6, 0.6, C.pink, 45),
+			box(0.24, 0.5, 0.5, 0, 1.55, 1.15, C.pink, 45),
+			box(1, 0.7, 0.2, 0, 0.95, -0.42, C.blueLight),
+			box(0.6, 0.6, 1, 0, 1.05, 1.75, C.purple, -15),
+			box(0.4, 0.4, 0.9, 0, 1.45, 2.45, C.purple, -35),
+		}, star(0.55, 0.3, 0, 2.05, 2.9, C.goldLight, 0, 4, 0.45))
+	end,
+}
+Toy.Pets = pets
+
 -- Crée les pièces ancrées dans parent. Sans collision par défaut : le décor ne doit jamais bloquer.
 function Toy.build(
 	parent: Instance,
