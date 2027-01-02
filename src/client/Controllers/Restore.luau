@@ -13,7 +13,6 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Pets = require(ReplicatedStorage.Shared.Pets)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
@@ -720,7 +719,7 @@ function Restore.start(gui: ScreenGui)
 		if emitter and #near > 0 then
 			emitter:Emit(1)
 		end
-		local force = distance * (1 + Pets.total(Inventory.pets(), "wash"))
+		local force = distance * (1 + Inventory.boost("wash"))
 		for order = #near, 1, -1 do
 			local spot = spots[near[order]]
 			spot.health -= force

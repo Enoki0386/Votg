@@ -163,7 +163,7 @@ local function play(gui: ScreenGui, itemId: string)
 				color = C.blueLight,
 			},
 			{ text = `Value: {Format.coins(def.value)}`, y = 490, size = 27, color = C.goldLight },
-			{ text = Pricing.effectText(itemId, 0), y = 524, size = 21, color = C.white },
+			{ text = Pricing.effectText({ id = itemId, level = 0 }), y = 524, size = 21, color = C.white },
 		},
 	})
 end

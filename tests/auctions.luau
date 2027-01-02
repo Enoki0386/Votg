@@ -224,6 +224,7 @@ saves[a].inventory[uid] = nil
 -- Objet venu d'un achat en Robux : échange seulement si Roblox l'autorise aux deux joueurs.
 uid = list(a, "shelf", 10)
 saves[a].inventory[uid].paid = true
+saves[a].inventory[uid].effects = { wash = 0.123 }
 call("BuyItem", b, 1, uid, 10)
 tradeAllowed[b] = true
 call("BuyItem", b, 1, uid, 10)
@@ -233,9 +234,9 @@ call("BuyItem", b, 1, uid, 10)
 check(count(a) == 0 and saves[b].coins == 30 and saves[a].coins == 70, "échange autorisé refusé")
 local kept = false
 for _, item in saves[b].inventory do
-	kept = kept or item.paid == true
+	kept = kept or (item.paid == true and item.effects.wash == 0.123)
 end
-check(kept, "origine de l'objet perdue pendant l'échange")
+check(kept, "origine ou effets de l'objet perdus pendant l'échange")
 saves[a].coins, saves[b].coins = 60, 40
 saves[b].inventory = { ["1"] = { id = "radio", level = 1 } }
 

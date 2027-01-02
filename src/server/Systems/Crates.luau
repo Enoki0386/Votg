@@ -117,14 +117,14 @@ local function reward(player: Player, data: Types.PlayerSave, crate: Crate)
 		Net.get("LevelUp"):FireClient(player, reached, damage, Equipment.damage(data))
 	end
 	-- Une découverte a sa propre animation ; les autres objets passent en cartes.
-	local known: { string } = {}
+	local known: { Types.OwnedItem } = {}
 	local pending = table.clone(discovered)
-	for _, itemId in itemIds do
-		local index = table.find(pending, itemId)
+	for _, item in items do
+		local index = table.find(pending, item.id)
 		if index then
 			table.remove(pending, index)
 		else
-			table.insert(known, itemId)
+			table.insert(known, item)
 		end
 	end
 	Net.get("CrateOpened"):FireClient(player, known)

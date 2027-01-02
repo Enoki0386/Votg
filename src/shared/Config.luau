@@ -148,9 +148,8 @@ local effects: { [Types.EffectId]: Types.Effect } = {
 	power = { name = "Power", text = "crate damage", scale = 1 },
 	charm = { name = "Charm", text = "coins from customers", scale = 0.4 },
 	treasure = { name = "Treasure", text = "chance of a bonus item", scale = 0.5 },
-	-- Donnés seulement par les pets (Pets.luau).
-	luck = { name = "Luck", text = "chance of Rare or better items", scale = 1 },
-	wash = { name = "Bubbles", text = "cleaning speed", scale = 1 },
+	luck = { name = "Luck", text = "chance of Rare or better items", scale = 0.5 },
+	wash = { name = "Bubbles", text = "cleaning speed", scale = 0.7 },
 }
 Config.Effects = effects
 Config.EquipSlots = 4
@@ -171,8 +170,19 @@ local equipBoosts: { [Types.RarityId]: number } = {
 	Rare = 0.15,
 	Epic = 0.3,
 	Legendary = 0.6,
+	Mythic = 1,
 }
-Config.EquipBoosts = equipBoosts
+Config.EquipBoosts = equipBoosts -- pot moyen d'une rareté : puissance totale, partagée entre les effets
+Config.PotSpread = 0.3 -- chaque pot est tiré entre -30 % et +30 % de cette moyenne
+local effectCounts: { [Types.RarityId]: number } = {
+	Common = 1,
+	Uncommon = 1,
+	Rare = 2,
+	Epic = 2,
+	Legendary = 2,
+	Mythic = 3,
+}
+Config.EffectCounts = effectCounts
 
 -- Taille des personnages : les avatars géants sont réduits pour passer les portes.
 Config.MaxCharacterHeight = 7.5
@@ -277,6 +287,7 @@ local zones: { [string]: Types.Zone } = {
 		size = Vector2.new(150, 110),
 		maxCrates = 22,
 		respawnSeconds = 6,
+		potScale = 1,
 	},
 }
 Config.Zones = zones

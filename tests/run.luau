@@ -236,6 +236,37 @@ check(Pets.encode(owned) == "cat+,puppy-,dragon+", "attribut des pets")
 check(Pets.encode(Pets.decode("cat+,puppy-,dragon+")) == "cat+,puppy-,dragon+", "attribut relu")
 check(next(Pets.decode(nil)) == nil and Pets.total(owned, "power") == 0.5, "bonus des pets équipés")
 
+-- Effets au hasard : 1, 2 ou 3 selon la rareté, pot entre 70 et 130 % de la moyenne.
+for itemId, def in Items do
+	local sum = 0
+	for _ = 1, 400 do
+		local effects = Pricing.rollEffects(itemId, random)
+		local count = 0
+		for _ in effects do
+			count += 1
+		end
+		local pot = Pricing.pot(itemId, effects)
+		check(count == Config.EffectCounts[def.rarity], `{itemId} : nombre d'effets`)
+		check(pot > 0.69 and pot < 1.31, `{itemId} : pot {pot}`)
+		sum += pot / 400
+	end
+	check(math.abs(sum - 1) < 0.05, `{itemId} : pot moyen {sum}`)
+	check(math.abs(Pricing.pot(itemId, Pricing.legacyEffects(itemId)) - 1) < 1e-6, "ancien effet")
+end
+local sample = { power = 0.2, wash = 0.1 }
+local decoded = Pricing.decodeEffects(Pricing.encodeEffects(sample))
+check(decoded.power == 0.2 and decoded.wash == 0.1 and decoded.luck == nil, "effets relus")
+local radio = { id = "radio", level = 2, effects = sample, equipped = 1 }
+check(math.abs(Pricing.equipBoost(radio, "power") - 0.3) < 1e-6, "affinage compté")
+check(Pricing.equipBoost({ id = "radio", level = 0 }, "power") == 0, "aperçu sans bonus")
+check(Pricing.effectText({ id = "radio", level = 0 }) == "1 random effect", "texte d'un aperçu")
+check(Pricing.effectText(radio) == "+30% Power\n+15% Bubbles", "texte de deux effets")
+check(
+	Pricing.totalEffect({ a = radio, b = { id = "radio", level = 0, effects = sample } }, "power")
+		== 0.2 * 1.5,
+	"total"
+)
+
 -- Chance : +100 % double le poids des objets Rare et mieux.
 local function rareShare(luck)
 	local rare, total = 0, 0

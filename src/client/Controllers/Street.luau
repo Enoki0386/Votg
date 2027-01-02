@@ -104,7 +104,7 @@ end
 -- Attend les serveurs de Roblox. Renvoie nil si l'avatar n'a pas pu être construit.
 local function buildModel(): Model?
 	local description, name = pickPerson()
-	Avatar.simplify(description, rng:NextInteger(0, 100))
+	Avatar.simplify(description, rng:NextInteger(0, 100), true)
 	local ok, result: any = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(
 			description,

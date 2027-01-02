@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Types = require(ReplicatedStorage.Shared.Types)
 local ItemCard = require(script.Parent.Parent.ItemCard)
 local Ui = require(script.Parent.Parent.Ui)
 
@@ -30,7 +31,7 @@ function LootReveal.start(gui: ScreenGui)
 	layout.Parent = row
 
 	local current = 0
-	Net.get("CrateOpened").OnClientEvent:Connect(function(itemIds: { string })
+	Net.get("CrateOpened").OnClientEvent:Connect(function(items: { Types.OwnedItem })
 		-- Une nouvelle caisse remplace le butin précédent.
 		current += 1
 		local mine = current
@@ -40,8 +41,8 @@ function LootReveal.start(gui: ScreenGui)
 			end
 		end
 		local cards: { Frame } = {}
-		for index, itemId in itemIds do
-			local def = Items[itemId]
+		for index, item in items do
+			local def = Items[item.id]
 			if def then
 				local holder = Ui.frame(row, "Slot", UDim2.fromOffset(ItemCard.Width, ItemCard.Height))
 				holder.LayoutOrder = index
@@ -53,7 +54,7 @@ function LootReveal.start(gui: ScreenGui)
 				if rarity.order >= Config.Rarities.Rare.order then
 					Ui.rays(card, rarity.color, 300)
 				end
-				ItemCard.new(card, { id = itemId, level = 0 })
+				ItemCard.new(card, item)
 				TweenService:Create(card, ARRIVE, { Position = UDim2.new() }):Play()
 				task.wait(STAGGER_SECONDS)
 				if current ~= mine then

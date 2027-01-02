@@ -94,14 +94,12 @@ function Buffs.start(gui: ScreenGui)
 		end)
 
 		local function refresh()
-			local equipped: Types.Inventory = {}
 			local names: { string } = {}
 			for _, entry in
 				Inventory.list(function(item)
-					return item.equipped ~= nil and Items[item.id].effect == buff.id
+					return item.equipped ~= nil and Pricing.equipBoost(item, buff.id) > 0
 				end)
 			do
-				equipped[entry.uid] = entry.item
 				table.insert(names, Items[entry.item.id].name)
 			end
 			local pets = Inventory.pets()
@@ -110,7 +108,7 @@ function Buffs.start(gui: ScreenGui)
 					table.insert(names, pet.name)
 				end
 			end
-			local total = Pricing.totalEffect(equipped, buff.id) + Pets.total(pets, buff.id)
+			local total = Inventory.boost(buff.id)
 			local percent = math.round(total * 1000) / 10
 			tile.Visible = #names > 0
 			if #names == 0 then

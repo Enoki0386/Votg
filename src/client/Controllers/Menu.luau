@@ -179,7 +179,7 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 	layout.Padding = UDim.new(0, 18)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
-	local text = Ui.text(window.well, "", 22, C.ink, 0)
+	local text = Ui.text(window.well, "", 20, C.ink, 0)
 	text.Position = UDim2.fromOffset(20, 176)
 	text.Size = UDim2.new(1, -40, 0, 124)
 
@@ -227,10 +227,12 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 			return
 		end
 		local lines = {}
-		for _, effectId in { "power", "charm", "treasure" } :: { Types.EffectId } do
+		for _, effectId in Pricing.EffectOrder do
 			local effect = Config.Effects[effectId]
 			local total = Pricing.totalEffect(inventory, effectId)
-			table.insert(lines, `{effect.name}: +{math.round(total * 100)}% {effect.text}`)
+			if total > 0 then
+				table.insert(lines, `{effect.name}: +{math.round(total * 1000) / 10}% {effect.text}`)
+			end
 		end
 		table.insert(lines, "Click an item to unequip it.")
 		text.Text = table.concat(lines, "\n")

@@ -34,4 +34,4 @@
 Milieu de journée, ambiance claire. Les pastels blanchissent vite : ne pas monter `Brightness` au-dessus de 1,4.
 
 ## Personnages (`src/shared/Avatar.luau`)
-Même corps carré R15 pour tous. Chacun garde cheveux, chapeau, visage, couleurs et vêtements classiques ; le reste est retiré. Les passants sont les amis du joueur, complétés par des inconnus (sans nom affiché) sous `Config.FewFriends` amis.
+Même corps carré R15 pour tous. Chacun garde cheveux, chapeau, visage, couleurs et vêtements classiques ; le reste est retiré. Les passants gardent aussi leur tête et tous leurs accessoires. Ils sont les amis du joueur, complétés par des inconnus (sans nom affiché) sous `Config.FewFriends` amis.

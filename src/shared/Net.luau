@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 export type RemoteName =
 	"InventoryChanged" -- serveur -> client : Types.Inventory, objets découverts
-	| "CrateOpened" -- serveur -> client : { string } (objets déjà connus)
+	| "CrateOpened" -- serveur -> client : { OwnedItem } (objets déjà connus)
 	| "CrateHit" -- serveur -> client : position, dégâts, coup critique
 	| "LevelUp" -- serveur -> client : niveau de force, anciens dégâts, nouveaux dégâts
 	| "Notify" -- serveur -> client : string

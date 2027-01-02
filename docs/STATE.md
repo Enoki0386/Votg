@@ -14,6 +14,8 @@
 - Auction house calée sur xh00, 15, 30, 45. Avis : 50 au plus. 10 premiers lavages gratuits.
 - Établi en 3 étapes (objet, action, nettoyage 3D), cadenas sur ce qui est bloqué, amélioration proposée sur place.
 - Œuf : « Hatch x3 » et « Auto » derrière deux game passes. **À faire par le propriétaire** : créer les 2 game passes, mettre leurs numéros dans `Config.Passes` (0 = verrouillé). Un pass lié à un tirage en pièces : revérifier PolicyService avant la vente.
+- Effets au hasard : chaque objet obtenu tire un « pot » (`Config.EquipBoosts` selon la rareté, ±30 %, × `potScale` de l'île), partagé entre 1, 2 ou 3 effets (`Pricing.rollEffects`). Sauvegarde version 5 ; les anciens objets gardent leur effet d'avant.
+- Passants : tête, accessoires et vêtements à volume complets (`Avatar.simplify(..., full)`). Les joueurs gardent le corps simplifié.
 - À regarder en premier dans Studio : rendu des métaux (peut être sombre), fluidité (non mesurée), masquage du décor lointain.
 
 **Ensuite** : île 2 (thème à valider), Royal Chest par île (légendaire et mythique seulement).
@@ -63,7 +65,7 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 - Lots mystère : `Config.Lots`, `src/server/Systems/Lots.luau`. Les lots en pièces ne sont jamais rentables en moyenne à la revente (vérifié par les tests).
 - Équilibrage (2027-01-02) : les rivaux PNJ montent entre 75 et 115 % de la vraie valeur (`Config.RivalLimit`) : on gagne surtout en nettoyant ce qu'on a acheté.
 - L'argent d'une offre est réservé, jamais débité avant la fin (`Wallet.reserve`).
-- `equipped` est un numéro d'emplacement de 1 à 4 (sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
+- `equipped` est un numéro d'emplacement de 1 à 4 (depuis la sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
 
 ## Royal Box (Robux)
 - Décision du propriétaire (2027-01-02), qui remplace « pas de chance vendue contre des Robux » pour cette boîte. Les pièces du jeu ne se vendent toujours pas.

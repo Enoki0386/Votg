@@ -16,7 +16,7 @@ local MAX_RECEIPTS = 100
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
-	version = 4,
+	version = 5,
 	coins = 0,
 	cratesOpened = 0,
 	itemsSold = 0,
@@ -80,6 +80,13 @@ local function migrate(data: any)
 			end
 		end
 		data.version = 4
+	end
+	-- v4 -> v5 : effets tirés au hasard. Les objets déjà possédés gardent leur effet d'avant.
+	if data.version == 4 then
+		for _, item in data.inventory do
+			item.effects = Pricing.legacyEffects(item.id)
+		end
+		data.version = 5
 	end
 end
 

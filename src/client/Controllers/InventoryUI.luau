@@ -73,7 +73,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 	local levelPill, setLevel = Ui.pill(right, 112)
 	levelPill.Position = UDim2.fromOffset(132, 164)
 	local value = line(198, 28, 23, C.goldDark)
-	local boost = line(226, 42, 18, C.blueDark)
+	local boost = line(224, 48, 16, C.blueDark)
 
 	local equip = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.green, C.greenDark }, 22, function()
 		local item = selected and Inventory.get(selected)
@@ -106,10 +106,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		setRarity(rarity.name, rarity.color)
 		setLevel(level.name, level.color)
 		value.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
-		local effect = Config.Effects[def.effect]
-		boost.Text = if item.listing
-			then "For sale in your shop"
-			else `{effect.name}\n{Pricing.effectText(item.id, item.level)}`
+		boost.Text = if item.listing then "For sale in your shop" else Pricing.effectText(item)
 		equip.set(if item.equipped then "Unequip" else "Equip", item.listing == nil)
 		local full = item.level >= #Config.Refinements
 		clean.set(if full then "Fully restored" else "Take to workbench", not full and item.listing == nil)
