@@ -41,9 +41,10 @@ local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
 	if typeof(price) ~= "number" or not Pricing.isValidPrice(price, item.id, item.level) then
 		return
 	end
-	local slot = Inventory.freeSlot(data)
+	local slot = Inventory.freeSlot(data, kind :: any)
 	if not slot then
-		Net.get("Notify"):FireClient(player, "Your shelves are full.")
+		Net.get("Notify")
+			:FireClient(player, `Your {if kind == "shelf" then "shelves" else "pedestals"} are full.`)
 		return
 	end
 	local listing: Types.Listing = { kind = kind :: any, slot = slot, price = price }

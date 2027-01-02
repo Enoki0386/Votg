@@ -130,7 +130,7 @@ Config.Rivals = { "Rex", "Mittens", "Cocoa", "Biscuit", "Pepper" }
 Config.RivalLimit = { min = 0.45, max = 1.05 }
 Config.RivalDelay = { min = 3, max = 8 }
 
--- Objets équipés, exposés sur les piliers de la boutique. Le bonus est plus fort si l'objet est rare et affiné.
+-- Objets équipés. Le bonus est plus fort si l'objet est rare et affiné.
 -- scale convertit Config.EquipBoosts pour chaque effet.
 local effects: { [Types.EffectId]: Types.Effect } = {
 	power = { name = "Power", text = "crate damage", scale = 1 },

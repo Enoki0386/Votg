@@ -57,7 +57,7 @@ local function migrate(data: any)
 		end
 		data.version = 3
 	end
-	-- v3 -> v4 : un objet équipé occupe un pilier numéroté ; la vente sur pilier n'existe plus ;
+	-- v3 -> v4 : un objet équipé a un emplacement numéroté ; la vente à prix fixe sur pilier n'existe plus ;
 	-- l'établi a un grade, au moins celui des objets déjà travaillés.
 	if data.version == 3 then
 		local slot = 0

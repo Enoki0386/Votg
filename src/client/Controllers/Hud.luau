@@ -118,7 +118,7 @@ function Hud.start(): ScreenGui
 
 	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 490))
 	column.AnchorPoint = Vector2.new(0, 0.5)
-	column.Position = UDim2.new(0, 26, 0.5, 8)
+	column.Position = UDim2.new(0, 26, 0.5, -10) -- remonté pour laisser la place aux effets (Buffs)
 	Ui.autoScale(column)
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 17)

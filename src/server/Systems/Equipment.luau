@@ -1,5 +1,5 @@
 --!strict
--- Objets équipés : chacun est exposé sur un pilier de la boutique et donne son bonus.
+-- Objets équipés : 4 au plus, chacun donne son bonus en permanence.
 -- Ils restent dans l'inventaire. Un objet équipé ne se vend pas.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,8 +17,7 @@ function Equipment.damage(data: Types.PlayerSave): number
 	return math.round(Config.BaseDamage * (1 + Pricing.totalEffect(data.inventory, "power")))
 end
 
--- Un pilier choisi et déjà occupé échange son objet ; sans choix, on prend le premier pilier libre.
-local function equip(player: Player, uid: unknown, wanted: unknown, slot: unknown)
+local function equip(player: Player, uid: unknown, wanted: unknown)
 	local data = PlayerData.get(player)
 	if not data or typeof(uid) ~= "string" or typeof(wanted) ~= "boolean" then
 		return
@@ -32,38 +31,23 @@ local function equip(player: Player, uid: unknown, wanted: unknown, slot: unknow
 		Inventory.sync(player, data)
 		return
 	end
-	local used: { [number]: Types.OwnedItem } = {}
+	if item.equipped then
+		return
+	end
+	local used: { [number]: boolean } = {}
 	for _, other in data.inventory do
 		if other.equipped then
-			used[other.equipped] = other
+			used[other.equipped] = true
 		end
 	end
-	local target: number? = nil
-	if typeof(slot) == "number" then
-		if slot % 1 ~= 0 or slot < 1 or slot > Config.EquipSlots then
+	for index = 1, Config.EquipSlots do
+		if not used[index] then
+			item.equipped = index
+			Inventory.sync(player, data)
 			return
 		end
-		target = slot
-	elseif item.equipped then
-		return
-	else
-		for index = 1, Config.EquipSlots do
-			if not used[index] then
-				target = index
-				break
-			end
-		end
 	end
-	if not target then
-		Net.get("Notify"):FireClient(player, "Your 4 pedestals are full.")
-		return
-	end
-	local previous = used[target]
-	if previous then
-		previous.equipped = nil
-	end
-	item.equipped = target
-	Inventory.sync(player, data)
+	Net.get("Notify"):FireClient(player, `You can only equip {Config.EquipSlots} items.`)
 end
 
 function Equipment.init()
@@ -71,9 +55,9 @@ function Equipment.init()
 		player:SetAttribute("Damage", Equipment.damage(data))
 	end)
 	local allowed = RateLimit.new(0.15)
-	Net.get("EquipItem").OnServerEvent:Connect(function(player, uid, wanted, slot)
+	Net.get("EquipItem").OnServerEvent:Connect(function(player, uid, wanted)
 		if allowed(player) then
-			equip(player, uid, wanted, slot)
+			equip(player, uid, wanted)
 		end
 	end)
 end

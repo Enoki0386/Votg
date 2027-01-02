@@ -31,7 +31,7 @@ local VERDICTS: { [Types.Verdict]: { text: string, color: Color3 } } = {
 }
 local PLACES: { [Types.ListingKind]: string } = {
 	shelf = "On your shelves, for customers and players",
-	auction = "Auction to players, on your shelves",
+	auction = "Auction to players, on a pedestal",
 }
 local MOODS: { [Types.Verdict]: string } = {
 	steal = "Loves the price",
@@ -204,7 +204,7 @@ function TabletUI.start(gui: ScreenGui)
 	auctionButton = big("", 226, { C.pink, C.pinkDark }, "auction")
 	local note = Ui.text(
 		sell,
-		"Customers and visiting players can both buy what is on your shelves.",
+		"Shelves: customers and players can buy. Pedestals: players bid against each other.",
 		17,
 		C.blueLight,
 		2
@@ -345,12 +345,20 @@ function TabletUI.start(gui: ScreenGui)
 		for tabName, face in tabButtons do
 			face.BackgroundColor3 = if tabName == tab then C.goldLight else C.purple
 		end
-		local used = #Inventory.list(function(item)
-			return item.listing ~= nil
-		end)
-		local free = used < Config.ShelvesPerPlot
-		shelfButton.set(`Put on my shelves ({used}/{Config.ShelvesPerPlot})`, free)
-		auctionButton.set("Auction to players", free)
+		local function used(kind: Types.ListingKind): number
+			return #Inventory.list(function(item)
+				return item.listing ~= nil and item.listing.kind == kind
+			end)
+		end
+		local shelves, pedestals = used("shelf"), used("auction")
+		shelfButton.set(
+			`Put on my shelves ({shelves}/{Config.ShelvesPerPlot})`,
+			shelves < Config.ShelvesPerPlot
+		)
+		auctionButton.set(
+			`Auction on a pedestal ({pedestals}/{Config.PedestalsPerPlot})`,
+			pedestals < Config.PedestalsPerPlot
+		)
 
 		local entries = if tab == "Reviews"
 			then reviewedEntries()

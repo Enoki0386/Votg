@@ -230,29 +230,37 @@ check(saves[a].inventory[uid].listing == nil and b.attributes.Coins == 40, "dép
 advance(200)
 check(count(a) == 1 and total() == 300, "enchère encore active après le départ")
 
--- Objets équipés : un par pilier, échange sur un pilier occupé, pas d'objet en vente.
+-- Une enchère occupe un pilier, une vente à prix fixe une étagère : les places ne se mélangent pas.
+local freeSlot = load("Inventory").freeSlot
+local mixed = {
+	inventory = {
+		a = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } },
+		b = { id = "radio", level = 0, listing = { kind = "auction", slot = 1, price = 5 } },
+		c = { id = "radio", level = 0, listing = { kind = "auction", slot = 2, price = 5 } },
+	},
+}
+check(freeSlot(mixed, "shelf") == 2 and freeSlot(mixed, "auction") == 3, "places séparées")
+mixed.inventory.d = { id = "radio", level = 0, listing = { kind = "auction", slot = 3, price = 5 } }
+mixed.inventory.e = { id = "radio", level = 0, listing = { kind = "auction", slot = 4, price = 5 } }
+check(freeSlot(mixed, "auction") == nil, "4 enchères au plus")
+
+-- Objets équipés : 4 au plus, pas d'objet en vente.
 load("Equipment").init()
 local data = saves[c]
-data.inventory = {
-	x = { id = "radio", level = 0 },
-	y = { id = "toaster", level = 0 },
-	z = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } },
-}
-call("EquipItem", c, "x", true)
-check(data.inventory.x.equipped == 1, "premier pilier libre")
-call("EquipItem", c, "y", true)
-check(data.inventory.y.equipped == 2, "pilier suivant")
-call("EquipItem", c, "y", true, 1)
-check(data.inventory.y.equipped == 1 and data.inventory.x.equipped == nil, "échange sur le pilier")
-for _, bad in { 0, 5, 1.5, 0 / 0 } do
-	call("EquipItem", c, "x", true, bad)
+data.inventory = { z = { id = "radio", level = 0, listing = { kind = "shelf", slot = 1, price = 5 } } }
+for index = 1, 5 do
+	data.inventory[`i{index}`] = { id = "radio", level = 0 }
+	call("EquipItem", c, `i{index}`, true)
 end
+check(data.inventory.i1.equipped == 1 and data.inventory.i4.equipped == 4, "4 objets équipés")
+check(data.inventory.i5.equipped == nil, "pas de cinquième")
+call("EquipItem", c, "i2", false)
 call("EquipItem", c, "z", true)
 check(
-	data.inventory.x.equipped == nil and data.inventory.z.equipped == nil,
-	"pilier invalide ou objet en vente"
+	data.inventory.i2.equipped == nil and data.inventory.z.equipped == nil,
+	"retiré ; objet en vente refusé"
 )
-call("EquipItem", c, "y", false)
-check(data.inventory.y.equipped == nil, "objet retiré")
+call("EquipItem", c, "i5", true)
+check(data.inventory.i5.equipped == 2, "place libérée réutilisée")
 
 print("Échanges OK")

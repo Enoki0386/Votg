@@ -20,7 +20,7 @@ export type ItemDef = {
 	zone: string,
 	rarity: RarityId,
 	value: number, -- valeur de base, en pièces (objet tel que trouvé)
-	effect: EffectId, -- bonus donné quand l'objet est exposé sur un pilier
+	effect: EffectId, -- bonus donné quand l'objet est équipé
 }
 
 export type Zone = {
@@ -60,7 +60,7 @@ export type Refinement = {
 }
 
 -- "shelf" : prix fixe, acheté par les PNJ ou par un joueur de passage. "auction" : enchère entre joueurs.
--- Les deux occupent une place d'étagère.
+-- La première occupe une étagère, la seconde un pilier.
 export type ListingKind = "shelf" | "auction"
 
 export type Listing = {
@@ -77,7 +77,7 @@ export type OwnedItem = {
 	id: string,
 	level: number, -- 0 = sale, puis une étape d'affinage par niveau
 	listing: Listing?,
-	equipped: number?, -- numéro du pilier où l'objet est exposé
+	equipped: number?, -- numéro de l'emplacement occupé, de 1 à Config.EquipSlots
 }
 
 export type Verdict = "steal" | "fair" | "pricey" | "absurd"

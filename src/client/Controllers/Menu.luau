@@ -184,8 +184,7 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 			end
 		end
 		if #entries == 0 then
-			text.Text =
-				"Show items on your 4 pedestals to get their bonus.\nOther players can come and see them!"
+			text.Text = "Equip up to 4 items to get their bonus.\nIt works everywhere, all the time!"
 			return
 		end
 		local lines = {}
@@ -194,7 +193,7 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 			local total = Pricing.totalEffect(inventory, effectId)
 			table.insert(lines, `{effect.name}: +{math.round(total * 100)}% {effect.text}`)
 		end
-		table.insert(lines, "Click an item to take it off its pedestal.")
+		table.insert(lines, "Click an item to unequip it.")
 		text.Text = table.concat(lines, "\n")
 	end
 	Inventory.onChanged(render)

@@ -22,9 +22,12 @@ local C = Style.Color
 
 type Offer = { sellerId: number, uid: string, itemId: string, level: number, listing: Types.Listing }
 
+-- Enchères sur les piliers, prix fixes sur les étagères.
+local places: { [string]: number } = { Pedestal = Config.PedestalsPerPlot, Shelf = Config.ShelvesPerPlot }
+
 local OfferUI = {}
 
--- Lit l'offre affichée par le serveur sur une étagère.
+-- Lit l'offre affichée par le serveur sur une étagère ou un pilier.
 local function readOffer(shelf: BasePart): Offer?
 	local plot = shelf.Parent
 	local sellerId = plot and plot:GetAttribute("OwnerUserId")
@@ -87,7 +90,7 @@ function OfferUI.start(gui: ScreenGui)
 	owner.TextXAlignment = Enum.TextXAlignment.Left
 
 	local left = Ui.frame(window.well, "List", UDim2.new(0, 560, 1, 0))
-	local empty = Ui.text(left, "Nothing for sale right now. Look at the pedestals!", 24)
+	local empty = Ui.text(left, "Nothing for sale right now. Come back later!", 24)
 	empty.Size = UDim2.new(1, -60, 1, 0)
 	empty.Position = UDim2.fromOffset(30, 0)
 	local render: () -> ()
@@ -110,11 +113,13 @@ function OfferUI.start(gui: ScreenGui)
 	local function offers(): { Offer }
 		local list: { Offer } = {}
 		if plot then
-			for slot = 1, Config.ShelvesPerPlot do
-				local shelf = plot:FindFirstChild(`Shelf{slot}`)
-				local offer = if shelf and shelf:IsA("BasePart") then readOffer(shelf) else nil
-				if offer then
-					table.insert(list, offer)
+			for kind, total in places do
+				for slot = 1, total do
+					local place = plot:FindFirstChild(`{kind}{slot}`)
+					local offer = if place and place:IsA("BasePart") then readOffer(place) else nil
+					if offer then
+						table.insert(list, offer)
+					end
 				end
 			end
 		end
@@ -210,22 +215,41 @@ function OfferUI.start(gui: ScreenGui)
 	end
 
 	for _, shop in Inventory.plots():GetChildren() do
-		local anchor = shop:WaitForChild("Browse") :: BasePart
-		local prompt = ShopPrompts.add(anchor, "Browse shop", function()
+		local function open(anchor: BasePart, uid: string?)
 			plot = shop
 			counter = anchor
-			selected = nil
+			selected = uid
 			shownUid = nil
 			signature = ""
 			window.open()
 			render()
+		end
+		local function isVisitor(): boolean
+			local ownerId = shop:GetAttribute("OwnerUserId")
+			return ownerId ~= nil and ownerId ~= Players.LocalPlayer.UserId
+		end
+		local desk = shop:WaitForChild("Browse") :: BasePart
+		local browse = ShopPrompts.add(desk, "Browse shop", function()
+			open(desk, nil)
 		end)
 		local function refresh()
-			local ownerId = shop:GetAttribute("OwnerUserId")
-			prompt.Enabled = ownerId ~= nil and ownerId ~= Players.LocalPlayer.UserId
+			browse.Enabled = isVisitor()
 		end
 		shop:GetAttributeChangedSignal("OwnerUserId"):Connect(refresh)
 		refresh()
+		-- Devant un pilier, la fenêtre s'ouvre directement sur son enchère.
+		for slot = 1, Config.PedestalsPerPlot do
+			local pedestal = shop:WaitForChild(`Pedestal{slot}`) :: BasePart
+			local bid = ShopPrompts.add(pedestal, "Bid", function()
+				open(pedestal, pedestal:GetAttribute("Uid") :: any)
+			end)
+			local function refreshBid()
+				bid.Enabled = isVisitor() and pedestal:GetAttribute("Uid") ~= nil
+			end
+			pedestal:GetAttributeChangedSignal("Uid"):Connect(refreshBid)
+			shop:GetAttributeChangedSignal("OwnerUserId"):Connect(refreshBid)
+			refreshBid()
+		end
 	end
 	ShopPrompts.closeWhenFar(window, function()
 		return counter

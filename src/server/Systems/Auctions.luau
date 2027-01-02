@@ -1,5 +1,5 @@
 --!strict
--- Étagères : vente à prix fixe et enchères entre joueurs du même serveur.
+-- Entre joueurs du même serveur : achat à prix fixe (étagères) et enchères (piliers).
 -- Un échange se fait d'un bloc, sans attente entre le paiement et la remise de l'objet.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

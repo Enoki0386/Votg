@@ -1,5 +1,5 @@
 --!strict
--- Sac à dos : cliquer sur un objet pour l'équiper (sur un pilier) ou l'emmener à l'établi.
+-- Sac à dos : cliquer sur un objet pour l'équiper ou l'emmener à l'établi.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -104,7 +104,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		boost.Text = if item.listing
 			then "For sale in your shop"
 			else `{effect.name}\n{Pricing.effectText(item.id, item.level)}`
-		equip.set(if item.equipped then "Unequip" else "Show on pedestal", item.listing == nil)
+		equip.set(if item.equipped then "Unequip" else "Equip", item.listing == nil)
 		local full = item.level >= #Config.Refinements
 		clean.set(if full then "Fully restored" else "Take to workbench", not full and item.listing == nil)
 	end

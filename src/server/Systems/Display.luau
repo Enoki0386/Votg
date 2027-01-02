@@ -1,13 +1,12 @@
 --!strict
--- Objets visibles dans la boutique : ceux en vente sur les étagères, ceux équipés sur les 4 piliers.
--- Les étagères portent aussi l'offre en attributs, lus par les clients pour acheter ou enchérir.
+-- Objets en vente visibles dans la boutique : prix fixe sur les étagères, enchères sur les 4 piliers.
+-- Chaque place porte aussi l'offre en attributs, lus par les clients pour acheter ou enchérir.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
-local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -18,18 +17,31 @@ local Plots = require(script.Parent.Plots)
 local SHELF_SCALE, PEDESTAL_SCALE = 0.8, 0.95
 local C = Style.Color
 
-type Shown = { uid: string, level: number, model: Model, label: TextLabel, listing: Types.Listing? }
+type Shown = {
+	uid: string,
+	level: number,
+	model: Model,
+	label: TextLabel,
+	itemId: string,
+	listing: Types.Listing,
+}
 
 local shown: { [BasePart]: Shown } = {}
 
 local Display = {}
 
-local function tagText(listing: Types.Listing): string
+local function tagText(itemId: string, listing: Types.Listing): string
 	if listing.kind ~= "auction" then
 		return Format.coins(listing.price)
 	end
 	local left = math.max(0, math.ceil((listing.endsAt or 0) - Workspace:GetServerTimeNow()))
-	return string.format("Bid %s\n%d:%02d", Format.coins(listing.price), left // 60, left % 60)
+	return string.format(
+		"%s\nBid %s - %d:%02d",
+		Items[itemId].name,
+		Format.coins(listing.price),
+		left // 60,
+		left % 60
+	)
 end
 
 local function buildTag(model: Model, adornee: BasePart, height: number, onShelf: boolean): TextLabel
@@ -94,14 +106,13 @@ local function clear(anchor: BasePart)
 	end
 end
 
-local function show(anchor: BasePart, uid: string, item: Types.OwnedItem)
-	local listing = item.listing
+local function show(anchor: BasePart, uid: string, item: Types.OwnedItem, listing: Types.Listing)
 	local current = shown[anchor]
 	if not current or current.uid ~= uid or current.level ~= item.level or current.listing ~= listing then
 		clear(anchor)
-		local onShelf = listing ~= nil
+		local onShelf = listing.kind == "shelf"
 		local model = Instance.new("Model")
-		model.Name = if onShelf then "ForSale" else "Equipped"
+		model.Name = "ForSale"
 		local top = anchor.CFrame * CFrame.new(0, anchor.Size.Y / 2, 0)
 		local scale = if onShelf then SHELF_SCALE else PEDESTAL_SCALE
 		local parts = Toy.build(model, Toy.item(item.id, item.level), top, scale)
@@ -117,14 +128,18 @@ local function show(anchor: BasePart, uid: string, item: Types.OwnedItem)
 		else
 			addAura(parts[1], item.id)
 			label.TextColor3 = Config.Rarities[Items[item.id].rarity].color:Lerp(C.white, 0.35)
-			label.Text = `{Items[item.id].name}\n{Pricing.effectText(item.id, item.level)}`
 		end
 		model.Parent = anchor
-		shown[anchor] = { uid = uid, level = item.level, model = model, label = label, listing = listing }
+		shown[anchor] = {
+			uid = uid,
+			level = item.level,
+			model = model,
+			label = label,
+			itemId = item.id,
+			listing = listing,
+		}
 	end
-	if listing then
-		shown[anchor].label.Text = tagText(listing)
-	end
+	shown[anchor].label.Text = tagText(item.id, listing)
 end
 
 local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
@@ -132,9 +147,8 @@ local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
 	if data then
 		for uid, item in data.inventory do
 			if item.listing then
-				shelves[item.listing.slot] = uid
-			elseif item.equipped then
-				pedestals[item.equipped] = uid
+				local slots = if item.listing.kind == "shelf" then shelves else pedestals
+				slots[item.listing.slot] = uid
 			end
 		end
 	end
@@ -143,14 +157,12 @@ local function refresh(plot: Plots.Plot, data: Types.PlayerSave?)
 		for slot, anchor in group do
 			local uid = slots[slot]
 			local item = if data and uid then data.inventory[uid] else nil
-			if uid and item then
-				show(anchor, uid, item)
+			if uid and item and item.listing then
+				show(anchor, uid, item, item.listing)
 			else
 				clear(anchor)
 			end
-			if index == 1 then
-				setOffer(anchor, uid, item)
-			end
+			setOffer(anchor, uid, item)
 		end
 	end
 end
@@ -174,8 +186,8 @@ function Display.start()
 			task.wait(1)
 			for _, item in shown do
 				local listing = item.listing
-				if listing and listing.kind == "auction" then
-					item.label.Text = tagText(listing)
+				if listing.kind == "auction" then
+					item.label.Text = tagText(item.itemId, listing)
 				end
 			end
 		end

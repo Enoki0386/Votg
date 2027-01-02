@@ -567,7 +567,7 @@ local function buildPlot(parent, index, origin)
 	})
 	create("UIStroke", benchText, { Color = C.ink, Thickness = 3, LineJoinMode = Enum.LineJoinMode.Round })
 
-	-- Piliers derrière les vitrines : objets équipés du propriétaire, visibles depuis la rue.
+	-- Piliers derrière les vitrines : enchères entre joueurs, visibles depuis la rue.
 	for slot = 1, Config.PedestalsPerPlot do
 		local side = if slot % 2 == 1 then -1 else 1
 		local x, z = side * (if slot <= 2 then 10.5 else 20), -4

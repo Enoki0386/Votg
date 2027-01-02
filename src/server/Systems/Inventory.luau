@@ -55,15 +55,15 @@ function Inventory.announce(player: Player, discovered: { string })
 	end
 end
 
--- Première place libre sur les étagères (vente fixe et enchères confondues).
-function Inventory.freeSlot(data: Types.PlayerSave): number?
+-- Première place libre : étagère pour une vente à prix fixe, pilier pour une enchère.
+function Inventory.freeSlot(data: Types.PlayerSave, kind: Types.ListingKind): number?
 	local used: { [number]: boolean } = {}
 	for _, item in data.inventory do
-		if item.listing then
+		if item.listing and item.listing.kind == kind then
 			used[item.listing.slot] = true
 		end
 	end
-	for slot = 1, Config.ShelvesPerPlot do
+	for slot = 1, if kind == "shelf" then Config.ShelvesPerPlot else Config.PedestalsPerPlot do
 		if not used[slot] then
 			return slot
 		end

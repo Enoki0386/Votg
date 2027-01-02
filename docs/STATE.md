@@ -1,6 +1,6 @@
 # État du projet VOTG
 
-**Version actuelle : v6** (2027-01-02), essayée en solo dans Studio, avis du propriétaire attendu. La v5 est fusionnée (PR 1 à 3). Il publie lui-même sur Roblox pour travailler avec ses collaborateurs.
+**Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. La v5 est fusionnée (PR 1 à 3). Il publie lui-même sur Roblox pour travailler avec ses collaborateurs.
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
@@ -11,10 +11,10 @@
 ## Ce qui marche
 - Parcelles, sauvegarde, sac, livre des objets, réglages, tutoriel en 7 étapes.
 - Caisses : carton, caisse, grande caisse, coffre-fort, coffre au trésor (`Config.CrateKinds`). Le coffre se casse à plusieurs : chacun reçoit son propre butin dès 10 % des dégâts.
-- Objets équipés = ceux posés sur les 4 piliers. 3 effets selon l'objet : Power, Charm, Treasure. Visibles par les visiteurs.
+- Objets équipés : 4 au plus, depuis le sac, non exposés (décision du propriétaire, 2027-01-02). 3 effets selon l'objet : Power, Charm, Treasure, affichés en bas à gauche (`Buffs.luau`).
 - Nettoyage 3D : leçon la première fois, grade d'établi (Common au départ, puis une rareté de plus par grade).
 - Tablette : vente, prix ±10 % symétrique, avis par objet. Un client n'entre que pour acheter.
-- Ventes et enchères entre joueurs : sur les étagères du fond, plus sur les piliers. Le visiteur ouvre « Browse shop » au comptoir et peut liker la boutique. Menu « Visit Shops ».
+- Les 4 piliers servent aux enchères entre joueurs. Les étagères du fond portent les ventes à prix fixe, pour les clients PNJ et les joueurs. Le visiteur enchérit devant un pilier (« Bid ») ou ouvre « Browse shop » au comptoir ; il peut liker la boutique. Menu « Visit Shops ».
 - Auction house : théâtre blanc, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ et 3 lots mystère (×1, ×10, chances affichées).
 - Avatars géants réduits (`Config.MaxCharacterHeight`), murs des boutiques rehaussés.
 
@@ -45,7 +45,7 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 - Conteneurs : `Config.Container*`, `src/server/Systems/Containers.luau`. L'état affiché passe par les attributs de `Container1` à `Container3` ; le contenu caché reste sur le serveur, sauf l'indice, jusqu'à la vente.
 - Lots mystère : `Config.Lots`, `src/server/Systems/Lots.luau`. Payés en pièces du jeu seulement, et jamais rentables en moyenne à la revente (vérifié par les tests).
 - L'argent d'une offre est réservé, jamais débité avant la fin (`Wallet.reserve`).
-- `equipped` est le numéro du pilier (sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
+- `equipped` est un numéro d'emplacement de 1 à 4 (sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
 
 ## Retours du propriétaire, à faire plus tard (pas maintenant)
 Meilleurs moyens de nettoyage à acheter petit à petit (eau, puis produits...), au-delà de wash, polish et restore.
