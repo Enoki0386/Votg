@@ -1,12 +1,12 @@
 # État du projet VOTG
 
-**Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. La v5 est fusionnée (PR 1 à 3). Il publie lui-même sur Roblox pour travailler avec ses collaborateurs.
+**Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. Fusionnée (PR 6) et publiée le 2027-01-02 sur son jeu Roblox « Votg » existant. Produits Robux de la Royal Box : plus tard, à sa demande (« Coming soon! » en attendant).
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
 2. Partir de la branche par défaut (`claude/project-thread-ji5ufi`).
-3. Demander si le jeu a été modifié dans Studio : ces changements ne sont pas sur GitHub, et publier un nouveau .rbxl les effacerait.
-4. Coder, lancer `scripts/check.sh` une fois à la fin, essayer, livrer `VOTG-vN.rbxl`.
+3. Le jeu Roblox « Votg » est la référence. Avant de le remplacer, vérifier que personne ne l'a modifié dans Studio : Fichier > Télécharger une copie, puis comparer avec la dernière version livrée. Ces changements ne sont pas sur GitHub et seraient effacés.
+4. Coder, lancer `scripts/check.sh` une fois à la fin, essayer, puis publier sur le même jeu : Fichier > Publier sous > Votg (vignette de la place au disque jaune, pas la grille grise) > Votg > Écrire par dessus.
 
 ## Ce qui marche
 - Parcelles, sauvegarde, sac, livre des objets, réglages, tutoriel en 7 étapes.
@@ -28,6 +28,7 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 ## Règles de livraison (propriétaire, 2027-01-01)
 - Toujours partir de la dernière version du code et corriger seulement ce qui ne va pas : ne rien refaire de zéro, utiliser le moins de tokens possible.
 - Après l'essai d'une nouvelle version, supprimer la précédente (`.rbxl`) de son dossier Votg : un seul fichier, le dernier. Ne supprimer que les fichiers livrés par Claude, et signaler avant tout fichier modifié à la main.
+- Un seul jeu et un seul fichier (2027-01-02) : modifier le jeu de base, ne pas créer de version alternative ni de nouveau `.rbxl` à côté.
 
 ## Repères
 - Réglages : `src/shared/Config.luau`. Objets : `src/shared/Items.luau` (ne pas renommer les clés, elles sont sauvegardées).
