@@ -60,6 +60,54 @@ Style.Color = {
 	wall = rgb(255, 246, 231),
 }
 
+-- Matière de chaque couleur : une teinte de la palette a toujours la même texture (matériaux de Roblox, rien à importer).
+-- Une pièce peut imposer la sienne avec piece.material. Couleur inconnue : lisse.
+local skins: { [string]: Enum.Material } = {}
+
+local function key(color: Color3): string
+	return string.format("%d,%d,%d", color.R * 255 + 0.5, color.G * 255 + 0.5, color.B * 255 + 0.5)
+end
+
+function Style.skin(material: Enum.Material, colors: { Color3 })
+	for _, color in colors do
+		skins[key(color)] = material
+	end
+end
+
+function Style.materialOf(color: Color3): Enum.Material
+	return skins[key(color)] or Enum.Material.SmoothPlastic
+end
+
+do
+	local C = Style.Color
+	local M = Enum.Material
+	Style.skin(M.WoodPlanks, { C.wood, C.woodLight })
+	Style.skin(M.Wood, { C.woodDark })
+	Style.skin(M.Metal, { C.metal, C.stoneDark, C.dark, C.gold, C.goldLight, C.goldDark })
+	-- Tôle peinte
+	Style.skin(M.Metal, {
+		C.blue,
+		C.blueDark,
+		C.pink,
+		C.pinkDark,
+		C.red,
+		C.redDark,
+		C.purple,
+		C.purpleDark,
+		C.orange,
+		C.orangeDark,
+		C.teal,
+		C.tealDark,
+	})
+	Style.skin(M.Concrete, { C.stone, C.curb })
+	Style.skin(M.Pavement, { C.path, C.pathAlt })
+	Style.skin(M.Plaster, { C.wall })
+	Style.skin(M.Rubber, { C.rubber })
+	Style.skin(M.Grass, { C.grass, C.grassAlt, C.grassSide })
+	Style.skin(M.LeafyGrass, { C.leaf, C.leafLight })
+	Style.skin(M.Sand, { C.sand })
+end
+
 -- États d'un objet, par niveau d'affinage + 1.
 Style.Levels = {
 	{ name = "Dirty", color = Style.Color.woodDark },
@@ -70,6 +118,8 @@ Style.Levels = {
 
 -- Couleur des conteneurs, dans l'ordre de Config.ContainerTiers.
 Style.Containers = { rgb(214, 142, 112), rgb(132, 178, 222), rgb(255, 211, 105) }
+Style.skin(Enum.Material.CorrodedMetal, { Style.Containers[1] })
+Style.skin(Enum.Material.Metal, { Style.Containers[2] })
 
 -- Une couleur par boutique, dans l'ordre des parcelles : { claire, foncée }.
 Style.Shops = {

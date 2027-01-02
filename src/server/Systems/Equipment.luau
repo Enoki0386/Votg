@@ -14,7 +14,8 @@ local RateLimit = require(script.Parent.RateLimit)
 local Equipment = {}
 
 function Equipment.damage(data: Types.PlayerSave): number
-	return math.round(Config.BaseDamage * (1 + Pricing.boost(data, "power")))
+	local base = Pricing.baseDamage(Pricing.strength(data.cratesOpened))
+	return math.round(base * (1 + Pricing.boost(data, "power")))
 end
 
 -- Dégâts affichés à l'écran, à refaire quand un objet ou un pet change.

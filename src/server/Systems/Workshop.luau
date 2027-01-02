@@ -30,13 +30,17 @@ local function refine(player: Player, uid: unknown)
 		Net.get("Notify"):FireClient(player, "Upgrade your workbench to restore this rarity.")
 		return
 	end
-	local cost = Pricing.refineCost(item.id, item.level)
+	local cost = Pricing.refineCost(item.id, item.level, data.freeWashes)
 	if not cost then
 		return
 	end
 	if not Wallet.spend(player, data, cost) then
 		Net.get("Notify"):FireClient(player, "Not enough coins. Sell something first!")
 		return
+	end
+	if item.level == 0 and data.freeWashes > 0 then
+		data.freeWashes -= 1
+		player:SetAttribute("FreeWashes", data.freeWashes)
 	end
 	item.level += 1
 	data.itemsRefined += 1
@@ -92,6 +96,7 @@ function Workshop.init()
 		player:SetAttribute("BenchGrade", data.benchGrade)
 		player:SetAttribute("UnlockedSteps", data.unlockedSteps)
 		player:SetAttribute("ItemsRefined", data.itemsRefined)
+		player:SetAttribute("FreeWashes", data.freeWashes)
 	end)
 	local allowed = RateLimit.new(Config.RefineCooldown)
 	Net.get("RefineItem").OnServerEvent:Connect(function(player, uid)

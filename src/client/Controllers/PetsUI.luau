@@ -1,10 +1,9 @@
 --!strict
--- Écran des pets : une carte par pet, du Common au Mythic. Ils sortent de l'œuf de la place ; ici, on choisit ceux qui suivent le joueur.
+-- Écran des pets du joueur : ici, on choisit ceux qui le suivent. Le catalogue complet est dans le livre (Menu).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Style = require(ReplicatedStorage.Shared.Style)
@@ -21,7 +20,7 @@ local CARD = Vector2.new(260, 208)
 local PetsUI = {}
 
 -- Crée la carte et renvoie de quoi la mettre à jour.
-local function addCard(parent: Instance, pet: Types.PetDef, order: number): (pets: Pets.Owned) -> ()
+local function addCard(parent: Instance, pet: Types.PetDef, order: number): (following: boolean) -> ()
 	local color = Config.Rarities[pet.rarity].color
 	local plate = Ui.plate(parent, pet.id, UDim2.fromScale(1, 1), color, color:Lerp(C.ink, 0.4), 18)
 	plate.base.LayoutOrder = order
@@ -59,25 +58,16 @@ local function addCard(parent: Instance, pet: Types.PetDef, order: number): (pet
 	)
 	button.base.Position = UDim2.new(0, 12, 1, -54)
 
-	return function(pets)
-		local owned = pets[pet.id] ~= nil
-		following = pets[pet.id] == true
-		icon.ImageColor3 = if owned then C.white else Color3.new(0, 0, 0)
-		if following then
-			button.recolor({ C.red, C.redDark })
-			button.set("Unequip", true)
-		elseif owned then
-			button.recolor({ C.blue, C.blueDark })
-			button.set("Equip", true)
-		else
-			button.set(`{Format.percent(pet.chance)} in the egg`, false)
-		end
+	return function(isFollowing)
+		following = isFollowing
+		button.recolor(if following then { C.red, C.redDark } else { C.blue, C.blueDark })
+		button.set(if following then "Unequip" else "Equip", true)
 	end
 end
 
 function PetsUI.start(gui: ScreenGui): Window.Window
 	local refresh: () -> ()
-	local window = Window.new(gui, "Pets", Toy.Pets.cat(), Vector2.new(890, 560), function()
+	local window = Window.new(gui, "Pets", "paw", Vector2.new(890, 560), function()
 		refresh()
 	end)
 	local count = Ui.text(window.panel, "", 24)
@@ -100,19 +90,25 @@ function PetsUI.start(gui: ScreenGui): Window.Window
 	go.base.Position = UDim2.new(1, -530, 0, 8)
 
 	local scroll = Ui.grid(window.well, CARD)
-	local cards: { (pets: Pets.Owned) -> () } = {}
-	for index, pet in Pets.List do
-		table.insert(cards, addCard(scroll, pet, index))
-	end
+	local cards: { [string]: (following: boolean) -> () } = {}
+	local empty = Ui.text(window.well, "No pets yet. Hatch the egg on the plaza!", 28)
+	empty.Size = UDim2.new(1, -80, 1, 0)
+	empty.Position = UDim2.fromOffset(40, 0)
 
 	refresh = function()
 		if not window.isOpen() then
 			return
 		end
 		local pets = Inventory.pets()
-		for _, update in cards do
-			update(pets)
+		for index, pet in Pets.List do
+			local owned = pets[pet.id]
+			if owned ~= nil then
+				-- On ne perd jamais un pet : une carte créée reste.
+				cards[pet.id] = cards[pet.id] or addCard(scroll, pet, index)
+				cards[pet.id](owned)
+			end
 		end
+		empty.Visible = next(pets) == nil
 		count.Text = `Following you: {#Pets.equipped(pets)}/{Config.PetSlots}`
 	end
 	Players.LocalPlayer:GetAttributeChangedSignal("Pets"):Connect(refresh)

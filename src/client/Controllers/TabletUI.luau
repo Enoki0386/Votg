@@ -22,6 +22,7 @@ type Log = { item: Types.OwnedItem, list: { Review } }
 
 local C = Style.Color
 local MAX_REVIEWS = 12 -- par objet
+local MAX_TOTAL = 50 -- en tout : au-delà, les plus anciens sont effacés
 local MAX_ITEMS = 24 -- objets dont on garde les avis
 local VERDICTS: { [Types.Verdict]: { text: string, color: Color3 } } = {
 	steal = { text = "Bargain! Sells very fast.", color = C.green },
@@ -51,7 +52,7 @@ function TabletUI.start(gui: ScreenGui)
 	local tablet: BasePart? = nil
 	local render: () -> ()
 
-	local window = Window.new(gui, "Tablet", Toy.tablet(), Vector2.new(900, 560), function()
+	local window = Window.new(gui, "Tablet", "coin", Vector2.new(900, 560), function()
 		render()
 	end)
 
@@ -132,6 +133,7 @@ function TabletUI.start(gui: ScreenGui)
 	Ui.corner(input, 14)
 	Ui.outline(input, 4)
 	local verdictLabel = Ui.text(sell, "", 20, C.white, 2.5)
+	verdictLabel.TextScaled = true
 	verdictLabel.Size = UDim2.new(1, -16, 0, 50)
 	verdictLabel.Position = UDim2.fromOffset(8, 110)
 	local shelfButton: Ui.Button
@@ -152,7 +154,7 @@ function TabletUI.start(gui: ScreenGui)
 		local _, longest = Pricing.saleWindow(item.id, item.level, price)
 		verdictLabel.TextColor3 = verdict.color
 		verdictLabel.Text = if longest
-			then `{verdict.text}\nSold within {Format.duration(longest)}.`
+			then `{verdict.text}\n{Format.duration(longest)} at most, x{Config.PresenceSpeed} faster if you stay in your shop.`
 			else verdict.text
 	end
 	input.FocusLost:Connect(function()
@@ -184,6 +186,8 @@ function TabletUI.start(gui: ScreenGui)
 		nudge(1)
 	end)
 
+	-- Durée de l'enchère, choisie avant de la lancer.
+	local minutes = Config.AuctionDefaultMinutes
 	local function listAs(kind: Types.ListingKind): () -> ()
 		return function()
 			if input:IsFocused() then
@@ -191,7 +195,7 @@ function TabletUI.start(gui: ScreenGui)
 				setPrice(tonumber(input.Text) or price)
 			end
 			if selected then
-				Net.get("ListItem"):FireServer(selected, kind, price)
+				Net.get("ListItem"):FireServer(selected, kind, price, minutes)
 			end
 		end
 	end
@@ -202,15 +206,31 @@ function TabletUI.start(gui: ScreenGui)
 	end
 	shelfButton = big("", 166, { C.green, C.greenDark }, "shelf")
 	auctionButton = big("", 226, { C.pink, C.pinkDark }, "auction")
-	local note = Ui.text(
-		sell,
-		"Shelves: customers and players can buy. Pedestals: players bid against each other.",
-		17,
-		C.blueLight,
-		2
-	)
-	note.Size = UDim2.new(1, -28, 0, 44)
-	note.Position = UDim2.fromOffset(14, 284)
+	local lasts = Ui.text(sell, "Auction time", 17, C.white, 2.5)
+	lasts.Size = UDim2.fromOffset(100, 42)
+	lasts.Position = UDim2.fromOffset(14, 286)
+	local durations: { [number]: Ui.Button } = {}
+	local function showDuration()
+		for value, button in durations do
+			button.recolor(if value == minutes then { C.gold, C.goldDark } else { C.purple, C.purpleDark })
+		end
+	end
+	for index, value in Config.AuctionMinutes do
+		local button = Ui.button(
+			sell,
+			if value == 60 then "1 h" else `{value} min`,
+			UDim2.fromOffset(62, 42),
+			{ C.purple, C.purpleDark },
+			16,
+			function()
+				minutes = value
+				showDuration()
+			end
+		)
+		button.base.Position = UDim2.fromOffset(118 + (index - 1) * 68, 286)
+		durations[value] = button
+	end
+	showDuration()
 
 	-- Objet déjà en vente : où, à quel prix, et le bouton pour le reprendre.
 	local status = Ui.text(hold, "", 22, C.white, 2.5)
@@ -303,6 +323,9 @@ function TabletUI.start(gui: ScreenGui)
 			local lines = { PLACES[listing.kind], `Price: {Format.coins(listing.price)}` }
 			if listing.kind == "shelf" then
 				table.insert(lines, VERDICTS[Pricing.verdict(item.id, item.level, listing.price)].text)
+				if listing.sellAt then
+					table.insert(lines, "Keeps selling while you're offline.")
+				end
 			elseif listing.kind == "auction" then
 				table.insert(lines, if listing.bidder then `Best bid: {listing.bidder}` else "No bids yet")
 			end
@@ -407,6 +430,18 @@ function TabletUI.start(gui: ScreenGui)
 		)
 		if #log.list > MAX_REVIEWS then
 			table.remove(log.list)
+		end
+		local count = 0
+		for _, other in logs do
+			count += #other.list
+		end
+		while count > MAX_TOTAL do
+			local oldest = logs[logOrder[1]]
+			table.remove(oldest.list)
+			count -= 1
+			if #oldest.list == 0 then
+				logs[table.remove(logOrder, 1) :: string] = nil
+			end
 		end
 		if tab == "Reviews" then
 			render()

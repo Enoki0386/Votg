@@ -8,7 +8,6 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
-local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
@@ -16,17 +15,38 @@ local Ui = require(script.Parent.Parent.Ui)
 local C = Style.Color
 local SIZE = 58
 
-type Buff = { id: Types.EffectId, icon: { Toy.Piece }, color: Color3 }
+type Buff = { id: Types.EffectId, icon: string, color: Color3 }
 
 local BUFFS: { Buff } = {
-	{ id = "power", icon = Toy.glove(), color = C.red },
-	{ id = "charm", icon = Toy.coin(), color = C.green },
-	{ id = "treasure", icon = Toy.Crates.chest(), color = C.purple },
-	{ id = "luck", icon = Toy.star(2, 0.8, 0, 2, 0, C.gold), color = C.orange },
-	{ id = "wash", icon = Toy.Tools.wash(), color = C.blue },
+	{ id = "power", icon = "click", color = C.red },
+	{ id = "charm", icon = "coin", color = C.green },
+	{ id = "treasure", icon = "chest", color = C.purple },
+	{ id = "luck", icon = "clover", color = C.orange },
+	{ id = "wash", icon = "drop", color = C.blue },
 }
 
 local Buffs = {}
+
+-- Vendeur dans sa boutique : pastille verte tant qu'il y reste.
+local function addPresence(row: Frame)
+	local tile = Ui.frame(row, "InShop", UDim2.fromOffset(SIZE, SIZE), C.goldLight)
+	tile.LayoutOrder = 0
+	tile.Visible = false
+	Ui.corner(tile, 16)
+	Ui.outline(tile, 4)
+	local icon = Ui.picture(tile, "clock", 44)
+	icon.Position = UDim2.fromOffset(7, 2)
+	local value = Ui.text(tile, `x{Config.PresenceSpeed} sales`, 18, C.white, 3.5)
+	value.Size = UDim2.new(1, 30, 0, 22)
+	value.Position = UDim2.new(0, -15, 1, -18)
+	value.ZIndex = 3
+	local player = Players.LocalPlayer
+	local function refresh()
+		tile.Visible = player:GetAttribute("InShop") == true
+	end
+	player:GetAttributeChangedSignal("InShop"):Connect(refresh)
+	refresh()
+end
 
 function Buffs.start(gui: ScreenGui)
 	local row = Ui.frame(gui, "Buffs", UDim2.fromOffset(360, SIZE))
@@ -38,6 +58,7 @@ function Buffs.start(gui: ScreenGui)
 	layout.Padding = UDim.new(0, 12)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
+	addPresence(row)
 
 	for index, buff in BUFFS do
 		local effect = Config.Effects[buff.id]
@@ -46,8 +67,8 @@ function Buffs.start(gui: ScreenGui)
 		tile.Visible = false
 		Ui.corner(tile, 16)
 		Ui.outline(tile, 4)
-		local icon = Ui.icon(tile, buff.icon, UDim2.fromOffset(52, 52))
-		icon.Position = UDim2.fromOffset(3, -3)
+		local icon = Ui.picture(tile, buff.icon, 44)
+		icon.Position = UDim2.fromOffset(7, 2)
 		icon.ZIndex = 2
 		local value = Ui.text(tile, "", 20, C.white, 3.5)
 		value.Size = UDim2.new(1, 16, 0, 22)
@@ -73,14 +94,12 @@ function Buffs.start(gui: ScreenGui)
 		end)
 
 		local function refresh()
-			local equipped: Types.Inventory = {}
 			local names: { string } = {}
 			for _, entry in
 				Inventory.list(function(item)
-					return item.equipped ~= nil and Items[item.id].effect == buff.id
+					return item.equipped ~= nil and Pricing.equipBoost(item, buff.id) > 0
 				end)
 			do
-				equipped[entry.uid] = entry.item
 				table.insert(names, Items[entry.item.id].name)
 			end
 			local pets = Inventory.pets()
@@ -89,7 +108,7 @@ function Buffs.start(gui: ScreenGui)
 					table.insert(names, pet.name)
 				end
 			end
-			local total = Pricing.totalEffect(equipped, buff.id) + Pets.total(pets, buff.id)
+			local total = Inventory.boost(buff.id)
 			local percent = math.round(total * 1000) / 10
 			tile.Visible = #names > 0
 			if #names == 0 then

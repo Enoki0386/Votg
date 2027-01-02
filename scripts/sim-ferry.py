@@ -14,21 +14,25 @@ ITEMS = [
 # fréquence, points de vie, nombre d'objets, chances par rareté
 ZONE = [60, 25, 10, 4, 1]
 CRATES = [
-    (24, 50, [1], ZONE),
-    (42, 100, [60, 30, 10], ZONE),
-    (18, 275, [0, 0, 50, 35, 15], ZONE),
-    (10, 325, [50, 50], [20, 40, 28, 10, 2]),
-    (6, 700, [0, 50, 40, 10], [0, 35, 40, 20, 5]),
+    (24, 30, [1], ZONE),
+    (42, 80, [60, 30, 10], ZONE),
+    (18, 260, [0, 0, 50, 35, 15], ZONE),
+    (10, 360, [50, 50], [20, 40, 28, 10, 2]),
+    (6, 1200, [0, 50, 40, 10], [0, 35, 40, 20, 5]),
 ]
 SELL_SCALE = [1, 1.5, 2, 3, 4]
 BOOST = [0.04, 0.08, 0.15, 0.3, 0.6]
-BONUS, COST = [0.5, 0.75, 1.25], [0.15, 0.3, 0.5]
+BONUS, COST = [0.5, 0.75, 1.25], [0.08, 0.2, 0.35]
 UNLOCKS, BENCH = [0, 250, 2000], [0, 150, 800, 3000, 12000]
+
+def crates_for(level):
+    return int(1.5 * (level - 1) ** 2) + level - 1
 
 def run(seed, prices, limit=12 * 3600):
     R = random.Random(seed)
     t, money, steps, grade = 0.0, 0.0, 1, 1
     bag, shelves, found, reached = [], [], set(), {}
+    opened, washes = 0, 10
     def effect(name, scale):
         boosts = sorted((BOOST[r] for r, i in found if ITEMS[r][i][1] == name), reverse=True)
         return sum(boosts[:2]) * scale
@@ -53,7 +57,11 @@ def run(seed, prices, limit=12 * 3600):
                 r, i = bag.pop(0)
                 value, level = ITEMS[r][i][0], 0
                 while level < steps and r < grade and money >= value * COST[level]:
-                    money -= value * COST[level]; level += 1; t += 15
+                    if level == 0 and washes > 0:
+                        washes -= 1
+                    else:
+                        money -= value * COST[level]
+                    level += 1; t += 15
                 worth = value * (1 + sum(BONUS[:level])) * (1 + effect("charm", 0.4))
                 t += 3
                 shelves.append((t + R.uniform(75, 180) * SELL_SCALE[r], worth))
@@ -61,7 +69,12 @@ def run(seed, prices, limit=12 * 3600):
             t += 8
         else:
             _, health, counts, rarity = R.choices(CRATES, [c[0] for c in CRATES])[0]
-            damage = 25 * (1 + effect("power", 1))
+            strength = 1
+            while opened >= crates_for(strength + 1):
+                strength += 1
+            opened += 1
+            # 10 % de coups critiques à x3
+            damage = 10 * (1 + 0.25 * (strength - 1)) * (1 + effect("power", 1)) * 1.2
             t += 6 + 0.5 * -(-health // damage)
             for _ in range(R.choices(range(1, len(counts) + 1), counts)[0]):
                 r = R.choices(range(5), rarity)[0]
@@ -69,10 +82,12 @@ def run(seed, prices, limit=12 * 3600):
                 found.add(item)
                 if len(bag) < 100:
                     bag.append(item)
+    reached['opened'] = opened
     return reached
 
-PRICES = [32500]
+PRICES = [3000, 10000, 32500]
 runs = [run(seed, PRICES) for seed in range(300)]
+print('caisses ouvertes :', st.median(r['opened'] for r in runs))
 for price in PRICES:
     hours = sorted(r.get(price, 12) for r in runs)
     print(f"{price:7} pièces : médiane {st.median(hours):.2f} h, 10 % {hours[30]:.2f}, 90 % {hours[270]:.2f}")

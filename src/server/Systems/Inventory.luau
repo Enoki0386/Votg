@@ -3,11 +3,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
 local PlayerData = require(script.Parent.PlayerData)
 
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
+local rng = Random.new()
 local changedCallbacks: { PlayerCallback } = {}
 
 local Inventory = {}
@@ -33,13 +35,18 @@ function Inventory.hasRoom(data: Types.PlayerSave, amount: number): boolean
 end
 
 -- Ajoute des objets et renvoie ceux obtenus pour la première fois.
+-- Un objet neuf reçoit ici ses effets ; un objet acheté à un joueur garde les siens.
 -- L'appelant vérifie la place avant avec hasRoom(), et annonce les découvertes avec announce().
 function Inventory.give(player: Player, data: Types.PlayerSave, items: { Types.OwnedItem }): { string }
 	local discovered: { string } = {}
 	for _, item in items do
 		local uid = tostring(data.nextItemUid)
 		data.nextItemUid += 1
-		data.inventory[uid] = { id = item.id, level = item.level, paid = item.paid }
+		item.effects = item.effects
+			or Pricing.rollEffects(item.id, function()
+				return rng:NextNumber()
+			end)
+		data.inventory[uid] = { id = item.id, level = item.level, effects = item.effects, paid = item.paid }
 		if not data.discovered[item.id] then
 			data.discovered[item.id] = true
 			table.insert(discovered, item.id)

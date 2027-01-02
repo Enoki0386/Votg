@@ -3,6 +3,9 @@ export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "
 
 export type EffectId = "power" | "charm" | "treasure" | "luck" | "wash"
 
+-- Bonus par effet : 0,15 = +15 %.
+export type Effects = { [EffectId]: number }
+
 export type Effect = { name: string, text: string, scale: number }
 
 export type PetDef = {
@@ -13,6 +16,10 @@ export type PetDef = {
 	flies: boolean?,
 	boosts: { [EffectId]: number }, -- 0,15 = +15 %
 }
+
+export type PassId = "tripleHatch" | "autoHatch"
+
+export type Pass = { id: number, name: string, text: string }
 
 export type BenchGrade = { rarity: RarityId, cost: number }
 
@@ -29,7 +36,7 @@ export type ItemDef = {
 	zone: string,
 	rarity: RarityId,
 	value: number, -- valeur de base, en pièces (objet tel que trouvé)
-	effect: EffectId, -- bonus donné quand l'objet est équipé
+	effect: EffectId, -- ancien effet fixe : sert à reprendre les sauvegardes d'avant la version 5
 }
 
 export type Zone = {
@@ -38,6 +45,7 @@ export type Zone = {
 	size: Vector2, -- largeur (X), profondeur (Z)
 	maxCrates: number,
 	respawnSeconds: number,
+	potScale: number, -- puissance des effets des objets de cette île : plus loin, plus fort
 }
 
 export type CrateKind = {
@@ -87,6 +95,7 @@ export type OwnedItem = {
 	id: string,
 	level: number, -- 0 = sale, puis une étape d'affinage par niveau
 	listing: Listing?,
+	effects: Effects?, -- tirés au hasard à l'obtention (0,1 = +10 %) ; nil : simple aperçu, pas encore tiré
 	paid: boolean?, -- vient d'un achat en Robux : échange entre joueurs soumis à PolicyService
 	equipped: number?, -- numéro de l'emplacement occupé, de 1 à Config.EquipSlots
 }
@@ -129,6 +138,7 @@ export type PlayerSave = {
 	cratesOpened: number,
 	itemsSold: number,
 	itemsRefined: number,
+	freeWashes: number, -- lavages offerts restants
 	nextItemUid: number,
 	inventory: Inventory,
 	discovered: { [string]: boolean }, -- objets déjà obtenus au moins une fois

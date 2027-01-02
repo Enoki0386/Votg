@@ -11,7 +11,8 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Ui = require(script.Parent.Ui)
 
 local C = Style.Color
-local WIDTH, HEIGHT, GAP = 290, 142, 12
+local WIDTH, HEIGHT, GAP = 290, 120, 12
+local EFFECT_HEIGHT = 22 -- hauteur d'une ligne d'effet
 
 local gui: ScreenGui
 local box: Frame
@@ -45,7 +46,8 @@ function ItemInfo.start()
 	nameLabel = line(8, 32, 26, C.ink)
 	stateLabel = line(40, 24, 18, C.ink)
 	valueLabel = line(68, 36, 26, C.goldDark)
-	effectLabel = line(106, 26, 18, C.blueDark)
+	effectLabel = line(106, EFFECT_HEIGHT, 18, C.blueDark)
+	effectLabel.TextYAlignment = Enum.TextYAlignment.Top
 end
 
 function ItemInfo.hide()
@@ -73,7 +75,14 @@ local function show(card: GuiObject, item: Types.OwnedItem)
 	stateLabel.TextColor3 = rarity.color:Lerp(C.ink, 0.3)
 	outline.Color = rarity.color
 	valueLabel.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
-	effectLabel.Text = Pricing.effectText(item.id, item.level)
+	local text = Pricing.effectText(item)
+	if item.effects then
+		text ..= `\nPower pot: {math.round(Pricing.pot(item.id, item.effects) * 100)}%`
+	end
+	effectLabel.Text = text
+	local height = #string.split(text, "\n") * EFFECT_HEIGHT
+	effectLabel.Size = UDim2.new(1, -28, 0, height)
+	box.Size = UDim2.fromOffset(WIDTH, HEIGHT + height)
 	box.Visible = true
 	place(card)
 end

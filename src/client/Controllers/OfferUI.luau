@@ -20,7 +20,14 @@ local Window = require(script.Parent.Parent.Window)
 
 local C = Style.Color
 
-type Offer = { sellerId: number, uid: string, itemId: string, level: number, listing: Types.Listing }
+type Offer = {
+	sellerId: number,
+	uid: string,
+	itemId: string,
+	level: number,
+	effects: Types.Effects?,
+	listing: Types.Listing,
+}
 
 -- Enchères sur les piliers, prix fixes sur les étagères.
 local places: { [string]: number } = { Pedestal = Config.PedestalsPerPlot, Shelf = Config.ShelvesPerPlot }
@@ -50,6 +57,7 @@ local function readOffer(shelf: BasePart): Offer?
 		uid = uid,
 		itemId = itemId,
 		level = level,
+		effects = Pricing.decodeEffects(shelf:GetAttribute("Effects")),
 		listing = {
 			kind = shelf:GetAttribute("Kind") :: any,
 			slot = 0,
@@ -66,7 +74,7 @@ function OfferUI.start(gui: ScreenGui)
 	local selected: string? = nil
 	local shownUid: string? = nil
 	local signature = ""
-	local window = Window.new(gui, "Shop", Toy.shopIcon(), Vector2.new(880, 520), nil, function()
+	local window = Window.new(gui, "Shop", "shop", Vector2.new(880, 520), nil, function()
 		plot = nil
 	end)
 
@@ -106,7 +114,7 @@ function OfferUI.start(gui: ScreenGui)
 	iconHolder.AnchorPoint = Vector2.new(0.5, 0)
 	iconHolder.Position = UDim2.new(0.5, 0, 0, 10)
 	Ui.corner(iconHolder, 18)
-	local info = Ui.text(right, "", 20, C.white, 2.5)
+	local info = Ui.text(right, "", 19, C.white, 2.5)
 	info.Position = UDim2.fromOffset(8, 134)
 	info.Size = UDim2.new(1, -16, 0, 166)
 
@@ -158,7 +166,7 @@ function OfferUI.start(gui: ScreenGui)
 		local lines = {
 			Items[offer.itemId].name,
 			`Value: {Format.coins(Pricing.value(offer.itemId, offer.level))}`,
-			Pricing.effectText(offer.itemId, offer.level),
+			Pricing.effectText({ id = offer.itemId, level = offer.level, effects = offer.effects }),
 		}
 		if listing.kind == "auction" then
 			local seconds = math.max(0, math.ceil((listing.endsAt or 0) - Workspace:GetServerTimeNow()))
@@ -202,7 +210,10 @@ function OfferUI.start(gui: ScreenGui)
 			signature = newSignature
 			local entries: { Inventory.Entry } = {}
 			for _, offer in list do
-				table.insert(entries, { uid = offer.uid, item = { id = offer.itemId, level = offer.level } })
+				table.insert(entries, {
+					uid = offer.uid,
+					item = { id = offer.itemId, level = offer.level, effects = offer.effects },
+				})
 			end
 			grid.update(entries)
 		end

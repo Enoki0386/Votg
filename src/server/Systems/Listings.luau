@@ -27,7 +27,7 @@ local function findItem(player: Player, uid: unknown): (Types.PlayerSave?, Types
 	return data, data.inventory[uid]
 end
 
-local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
+local function list(player: Player, uid: unknown, kind: unknown, price: unknown, minutes: unknown)
 	local data, item = findItem(player, uid)
 	if
 		not data
@@ -57,7 +57,7 @@ local function list(player: Player, uid: unknown, kind: unknown, price: unknown)
 	if kind == "shelf" then
 		listing.sellAt = Market.rollSellAt(data, item, listing.price)
 	elseif kind == "auction" then
-		Auctions.open(player, uid :: string, listing, item.id)
+		Auctions.open(player, uid :: string, listing, item.id, Auctions.minutes(minutes))
 	end
 	item.listing = listing
 	Inventory.sync(player, data)
@@ -79,9 +79,9 @@ end
 
 function Listings.init()
 	local allowed = RateLimit.new(0.2)
-	Net.get("ListItem").OnServerEvent:Connect(function(player, uid, kind, price)
+	Net.get("ListItem").OnServerEvent:Connect(function(player, uid, kind, price, minutes)
 		if allowed(player) then
-			list(player, uid, kind, price)
+			list(player, uid, kind, price, minutes)
 		end
 	end)
 	Net.get("UnlistItem").OnServerEvent:Connect(function(player, uid)

@@ -59,7 +59,7 @@ function ItemCard.new(parent: Instance, item: Types.OwnedItem, onClick: (() -> (
 	Ui.text(badge, level.name, 15, C.white, 1.5)
 
 	if onClick then
-		Ui.clickable(plate, onClick)
+		Ui.clickable(plate, onClick, true)
 	end
 	ItemInfo.attach(plate.base, item)
 	return plate.base

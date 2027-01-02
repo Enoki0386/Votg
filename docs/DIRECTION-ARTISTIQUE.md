@@ -13,7 +13,8 @@
 ## Formes (`src/shared/Toy.luau`)
 - Tout est à facettes. `cyl()` et `ball()` sont taillés par `facet()` à la construction : 3 ou 4 blocs par cylindre, 9 par boule, 15 par boule aplatie. Un détail de moins de 1,25 stud reste simple.
 - Penser téléphone : préférer `box`, `wedge`, `pyramid` ; surveiller le total affiché par `scripts/build-map.luau` (environ 13 000 pièces).
-- `SmoothPlastic` partout, `Neon` seulement pour ce qui éclaire. Aucune texture, aucun asset importé.
+- Textures (demande du propriétaire, 2027-01-02) : matières intégrées à Roblox, choisies par la couleur (`Style.materialOf`, `Style.skin`). Aucun fichier importé. `Neon` seulement pour ce qui éclaire. Saleté métallique : `CorrodedMetal`.
+- Ombres : seulement les grandes pièces. Le décor lointain va dans `Map.Culled`, masqué par `Culling.luau`.
 - Rien ne flotte, rien ne traverse le sol. Décor sans collision par défaut.
 
 ## Thèmes
@@ -25,7 +26,7 @@
 - Police unique : Fredoka One. Blanche à gros contour sur une couleur, `ink` sans contour sur fond crème.
 - Fenêtre : panneau crème, bord bleu, gros titre penché qui déborde, icône 3D, croix ronde rouge.
 - Écran de jeu : un bouton « Menu » en bas au centre, qui ouvre une seule ligne d'icônes, déplacements à gauche, compteurs à droite, effets en bas à gauche. Barre et guide se cachent quand une fenêtre est ouverte.
-- Boutons en relief (`Ui.plate`, `Ui.round`) qui s'enfoncent. Icônes : modèles vus de face, couleurs à plat, sans ombre ; jamais d'emoji.
+- Boutons en relief (`Ui.plate`, `Ui.round`) qui s'enfoncent. Icônes de menu et d'effet : images plates dessinées par `Glyph.luau` (patte pour les pets, etc.). Objets à vendre : modèles vus de face, sans ombre. Jamais d'emoji.
 - Téléphone d'abord : gros boutons, rien qui exige le survol. Tailles pour un écran de 720 de haut, puis `Ui.autoScale`.
 - Manette : flèche du bas pour ouvrir le menu, B pour fermer (pas encore essayé avec une vraie manette).
 
@@ -33,4 +34,4 @@
 Milieu de journée, ambiance claire. Les pastels blanchissent vite : ne pas monter `Brightness` au-dessus de 1,4.
 
 ## Personnages (`src/shared/Avatar.luau`)
-Même corps carré R15 pour tous. Chacun garde cheveux, chapeau, visage, couleurs et vêtements classiques ; le reste est retiré. Les passants sont les amis du joueur, complétés par des inconnus (sans nom affiché) sous `Config.FewFriends` amis.
+Même corps carré R15 pour tous. Chacun garde cheveux, chapeau, visage, couleurs et vêtements classiques ; le reste est retiré. Les passants gardent aussi leur tête et tous leurs accessoires. Ils sont les amis du joueur, complétés par des inconnus (sans nom affiché) sous `Config.FewFriends` amis.

@@ -103,6 +103,7 @@ local function reward(player: Player, data: Types.PlayerSave, crate: Crate)
 	local bonusChance = Pricing.boost(data, "treasure")
 	local itemIds =
 		Loot.rollCrate(crate.zoneId, crate.kindId, bonusChance, random, Pricing.boost(data, "luck"))
+	local strength, damage = Pricing.strength(data.cratesOpened), Equipment.damage(data)
 	data.cratesOpened += 1
 	local items: { Types.OwnedItem } = {}
 	for _, itemId in itemIds do
@@ -110,15 +111,20 @@ local function reward(player: Player, data: Types.PlayerSave, crate: Crate)
 	end
 	local discovered = Inventory.give(player, data, items)
 	player:SetAttribute("CratesOpened", data.cratesOpened)
+	local reached = Pricing.strength(data.cratesOpened)
+	if reached > strength then
+		-- Les dégâts affichés ont déjà été refaits par Inventory.give.
+		Net.get("LevelUp"):FireClient(player, reached, damage, Equipment.damage(data))
+	end
 	-- Une découverte a sa propre animation ; les autres objets passent en cartes.
-	local known: { string } = {}
+	local known: { Types.OwnedItem } = {}
 	local pending = table.clone(discovered)
-	for _, itemId in itemIds do
-		local index = table.find(pending, itemId)
+	for _, item in items do
+		local index = table.find(pending, item.id)
 		if index then
 			table.remove(pending, index)
 		else
-			table.insert(known, itemId)
+			table.insert(known, item)
 		end
 	end
 	Net.get("CrateOpened"):FireClient(player, known)
@@ -175,10 +181,12 @@ local function onHit(player: Player, crate: Crate): boolean
 
 	crate.claimedBy = player
 	crate.lastHitAt = now
-	local damage = math.min(Equipment.damage(data), crate.health)
+	local critical = rng:NextNumber() < Config.Crit.chance
+	local force = Equipment.damage(data) * (if critical then Config.Crit.scale else 1)
+	local damage = math.min(force, crate.health)
 	crate.health -= damage
 	crate.damageBy[player] = (crate.damageBy[player] or 0) + damage
-	Net.get("CrateHit"):FireClient(player, crate.position, damage)
+	Net.get("CrateHit"):FireClient(player, crate.position, force, critical)
 	if crate.health > 0 then
 		crate.model:SetAttribute("Health", crate.health)
 		return false

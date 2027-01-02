@@ -60,6 +60,16 @@ function Plots.isAt(player: Player, plot: Plot): boolean
 	return (root.Position - plot.floor.Position).Magnitude <= Config.ShopReach
 end
 
+-- Le joueur est-il entre les murs de sa boutique ? Repère de la parcelle : X -27..27, Z -10..28.
+function Plots.isInside(player: Player, plot: Plot): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+	local spot = plot.floor.CFrame:PointToObjectSpace(character:GetPivot().Position)
+	return math.abs(spot.X) <= 28 and spot.Z >= -12 and spot.Z <= 29 and math.abs(spot.Y) <= 30
+end
+
 function Plots.onOwnerChanged(callback: (plot: Plot, owner: Player?) -> ())
 	table.insert(ownerCallbacks, callback)
 end

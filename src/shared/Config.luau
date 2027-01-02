@@ -17,17 +17,22 @@ Config.CrateClaimSeconds = 6 -- une caisse entamée reste réservée pendant ce 
 Config.CrateMinSpacing = 11
 Config.CrateShareReward = 0.1 -- part des dégâts à faire pour avoir son butin sur un coffre partagé
 
-Config.BaseDamage = 25 -- dégâts par coup, à mains nues
+-- Force : elle monte avec le nombre de caisses ouvertes (Pricing.strength), puis les objets équipés et les pets s'ajoutent.
+Config.BaseDamage = 10 -- dégâts par coup au niveau 1
+Config.StrengthStep = 0.25 -- part des dégâts de base gagnée à chaque niveau
+Config.StrengthCurve = 1.5 -- plus c'est grand, plus il faut de caisses par niveau
+Config.Crit = { chance = 0.1, scale = 3 } -- coup critique
 Config.LoadingScreenDistance = 100 -- au-delà, la téléportation affiche un chargement
 
 -- Affinage, dans l'ordre : chaque étape exige la précédente et ajoute un pourcentage de la valeur de base.
 local refinements: { Types.Refinement } = {
-	{ id = "wash", action = "Wash", result = "Clean", bonus = 0.5, cost = 0.15, unlock = 0 },
-	{ id = "polish", action = "Polish", result = "Polished", bonus = 0.75, cost = 0.3, unlock = 250 },
-	{ id = "restore", action = "Restore", result = "Restored", bonus = 1.25, cost = 0.5, unlock = 2000 },
+	{ id = "wash", action = "Wash", result = "Clean", bonus = 0.5, cost = 0.08, unlock = 0 },
+	{ id = "polish", action = "Polish", result = "Polished", bonus = 0.75, cost = 0.2, unlock = 250 },
+	{ id = "restore", action = "Restore", result = "Restored", bonus = 1.25, cost = 0.35, unlock = 2000 },
 }
 Config.Refinements = refinements
 Config.RefineCooldown = 0.8
+Config.FreeWashes = 10 -- lavages offerts à chaque joueur
 
 -- Grade de l'établi : le grade N travaille les N premières raretés. cost : prix pour atteindre ce grade.
 local benchGrades: { Types.BenchGrade } = {
@@ -49,6 +54,8 @@ Config.SaleTimes = {
 	{ ratio = 1.25, min = 480, max = 900 },
 	{ ratio = 1.5, min = 2400, max = 3600 },
 }
+Config.PresenceSpeed = 3 -- les clients arrivent 3 fois plus vite quand le vendeur est dans sa boutique
+Config.LuckyBuyer = { chance = 0.06, scale = 2 } -- client généreux, seulement quand le joueur est connecté
 Config.FirstSaleSeconds = 6 -- toute première vente, pour apprendre
 Config.MaxPriceRatio = 10
 Config.PriceStep = 0.1 -- boutons de prix : part du prix moyen, toujours la même dans les deux sens
@@ -62,7 +69,8 @@ Config.FewFriends = 5 -- en dessous, des joueurs Roblox au hasard complètent la
 Config.ShopReach = 50 -- distance max au centre de la boutique pour y agir
 
 -- Enchères entre joueurs, sur les étagères
-Config.AuctionSeconds = 120
+Config.AuctionMinutes = { 5, 15, 30, 60 } -- durées au choix du vendeur
+Config.AuctionDefaultMinutes = 15
 Config.AuctionExtendSeconds = 15 -- une offre tardive laisse au moins ce temps aux autres
 Config.AuctionMinRaise = 0.05
 
@@ -71,8 +79,7 @@ Config.Ferry = { island = "World 2", price = 32500 }
 
 -- Auction house : 3 conteneurs au contenu caché, misés depuis un écran unique.
 Config.ContainerCount = 3
-Config.ContainerPeriod = 15 * 60
-Config.ContainerFirstDelay = 2 * 60 -- première vente d'un serveur tout neuf
+Config.ContainerPeriod = 15 * 60 -- ventes à heure fixe : h00, h15, h30, h45, sur tous les serveurs
 Config.ContainerBidSeconds = 60
 Config.ContainerExtendSeconds = 8
 Config.ContainerMinRaise = 0.1
@@ -141,14 +148,20 @@ local effects: { [Types.EffectId]: Types.Effect } = {
 	power = { name = "Power", text = "crate damage", scale = 1 },
 	charm = { name = "Charm", text = "coins from customers", scale = 0.4 },
 	treasure = { name = "Treasure", text = "chance of a bonus item", scale = 0.5 },
-	-- Donnés seulement par les pets (Pets.luau).
-	luck = { name = "Luck", text = "chance of Rare or better items", scale = 1 },
-	wash = { name = "Bubbles", text = "cleaning speed", scale = 1 },
+	luck = { name = "Luck", text = "chance of Rare or better items", scale = 0.5 },
+	wash = { name = "Bubbles", text = "cleaning speed", scale = 0.7 },
 }
 Config.Effects = effects
 Config.EquipSlots = 4
 -- Œuf à pets, sur la place. refund : pièces rendues quand le pet est déjà possédé.
 Config.Egg = { name = "Pet Egg", price = 1500, refund = 300, reach = 24 }
+-- Game passes de l'œuf. id : numéro du pass créé sur create.roblox.com. 0 = pas encore en vente
+-- (« Coming soon! » en ligne, essai gratuit dans Studio).
+local passes: { [Types.PassId]: Types.Pass } = {
+	tripleHatch = { id = 0, name = "Triple Hatch", text = "Hatch 3 eggs at once" },
+	autoHatch = { id = 0, name = "Auto Hatch", text = "Keeps hatching by itself" },
+}
+Config.Passes = passes
 Config.PetSlots = 3 -- pets qui suivent le joueur en même temps
 Config.EquipLevelBonus = 0.25 -- par niveau d'affinage
 local equipBoosts: { [Types.RarityId]: number } = {
@@ -157,8 +170,19 @@ local equipBoosts: { [Types.RarityId]: number } = {
 	Rare = 0.15,
 	Epic = 0.3,
 	Legendary = 0.6,
+	Mythic = 1,
 }
-Config.EquipBoosts = equipBoosts
+Config.EquipBoosts = equipBoosts -- pot moyen d'une rareté : puissance totale, partagée entre les effets
+Config.PotSpread = 0.3 -- chaque pot est tiré entre -30 % et +30 % de cette moyenne
+local effectCounts: { [Types.RarityId]: number } = {
+	Common = 1,
+	Uncommon = 1,
+	Rare = 2,
+	Epic = 2,
+	Legendary = 2,
+	Mythic = 3,
+}
+Config.EffectCounts = effectCounts
 
 -- Taille des personnages : les avatars géants sont réduits pour passer les portes.
 Config.MaxCharacterHeight = 7.5
@@ -211,7 +235,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 		name = "Cardboard Box",
 		weight = 24,
 		max = 6,
-		health = 50,
+		health = 30,
 		height = 2.8,
 		lootCountWeights = { 1 },
 		rarityWeights = zoneLoot,
@@ -220,7 +244,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 		name = "Crate",
 		weight = 42,
 		max = 11,
-		health = 100,
+		health = 80,
 		height = 4.1,
 		lootCountWeights = { 60, 30, 10 },
 		rarityWeights = zoneLoot,
@@ -229,7 +253,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 		name = "Big Crate",
 		weight = 18,
 		max = 4,
-		health = 275,
+		health = 260,
 		height = 6.4,
 		lootCountWeights = { 0, 0, 50, 35, 15 },
 		rarityWeights = zoneLoot,
@@ -238,7 +262,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 		name = "Safe",
 		weight = 10,
 		max = 2,
-		health = 325,
+		health = 360,
 		height = 4.6,
 		lootCountWeights = { 50, 50 },
 		rarityWeights = { Common = 20, Uncommon = 40, Rare = 28, Epic = 10, Legendary = 2 },
@@ -247,7 +271,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 		name = "Treasure Chest",
 		weight = 6,
 		max = 1,
-		health = 700,
+		health = 1200,
 		height = 4.6,
 		shared = true,
 		lootCountWeights = { 0, 50, 40, 10 },
@@ -263,6 +287,7 @@ local zones: { [string]: Types.Zone } = {
 		size = Vector2.new(150, 110),
 		maxCrates = 22,
 		respawnSeconds = 6,
+		potScale = 1,
 	},
 }
 Config.Zones = zones

@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
 local Types = require(ReplicatedStorage.Shared.Types)
@@ -44,27 +45,58 @@ local function tagText(itemId: string, listing: Types.Listing): string
 	)
 end
 
-local function buildTag(model: Model, adornee: BasePart, height: number, onShelf: boolean): TextLabel
+-- Étagère : une vraie étiquette, posée sur le rebord devant l'objet et penchée vers le client.
+local function buildPlate(model: Model, anchor: BasePart): SurfaceGui
+	local plate = Instance.new("Part")
+	plate.Name = "PriceTag"
+	plate.Anchored = true
+	plate.CanCollide = false
+	plate.CanTouch = false
+	plate.CanQuery = false
+	plate.CastShadow = false
+	plate.Color = C.ink
+	plate.Material = Enum.Material.SmoothPlastic
+	plate.Size = Vector3.new(5.4, 1.5, 0.15)
+	plate.CFrame = anchor.CFrame * CFrame.new(0, -0.3, -1.75) * CFrame.Angles(math.rad(-10), 0, 0)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.MaxDistance = 90
+	gui.LightInfluence = 0
+	gui.Parent = plate
+	plate.Parent = model
+	return gui
+end
+
+-- Pilier : texte au-dessus de l'objet, lisible depuis la rue.
+local function buildBillboard(model: Model, anchor: BasePart, height: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PriceTag"
-	gui.Adornee = adornee
-	gui.Size = if onShelf then UDim2.fromScale(6, 1.5) else UDim2.fromScale(9, 2.6)
+	gui.Adornee = anchor
+	gui.Size = UDim2.fromScale(9, 2.6)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = if onShelf then 70 else 45
+	gui.MaxDistance = 45
 	-- Les montants de la vitrine coupaient le texte vu depuis la rue.
-	gui.AlwaysOnTop = not onShelf
+	gui.AlwaysOnTop = true
+	gui.Parent = model
+	return gui
+end
+
+local function addLabel(gui: Instance): TextLabel
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
+	label.Size = UDim2.fromScale(0.94, 0.9)
 	label.BackgroundTransparency = 1
 	label.Font = Style.Font
 	label.TextColor3 = C.goldLight
 	label.TextScaled = true
-	label.Parent = gui
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = C.ink
 	stroke.Thickness = 2.5
 	stroke.Parent = label
-	gui.Parent = model
+	label.Parent = gui
 	return label
 end
 
@@ -72,6 +104,7 @@ local function setOffer(anchor: BasePart, uid: string?, item: Types.OwnedItem?)
 	local listing = item and item.listing
 	anchor:SetAttribute("ItemId", if item then item.id else nil)
 	anchor:SetAttribute("Level", if item then item.level else nil)
+	anchor:SetAttribute("Effects", if item then Pricing.encodeEffects(item.effects) else nil)
 	anchor:SetAttribute("Kind", if listing then listing.kind else nil)
 	anchor:SetAttribute("Price", if listing then listing.price else nil)
 	anchor:SetAttribute("EndsAt", if listing then listing.endsAt else nil)
@@ -120,12 +153,12 @@ local function show(anchor: BasePart, uid: string, item: Types.OwnedItem, listin
 			part.CastShadow = false
 		end
 		local _, size = model:GetBoundingBox()
-		-- Sur une étagère, l'étiquette est collée au rebord, sous l'objet.
-		local height = if onShelf then -0.9 else anchor.Size.Y / 2 + size.Y + 1.5
-		local label = buildTag(model, anchor, height, onShelf)
-		if onShelf then
-			(label.Parent :: BillboardGui).StudsOffset = Vector3.new(0, 0, 1.4)
-		else
+		local label = addLabel(
+			if onShelf
+				then buildPlate(model, anchor)
+				else buildBillboard(model, anchor, anchor.Size.Y / 2 + size.Y + 1.5)
+		)
+		if not onShelf then
 			addAura(parts[1], item.id)
 			label.TextColor3 = Config.Rarities[Items[item.id].rarity].color:Lerp(C.white, 0.35)
 		end

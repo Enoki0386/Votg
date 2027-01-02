@@ -278,14 +278,17 @@ end
 
 function Containers.start()
 	task.spawn(function()
-		startsAt = now() + Config.ContainerFirstDelay
+		-- Prochain quart d'heure rond : l'heure du serveur est la même partout.
+		startsAt = (now() // Config.ContainerPeriod + 1) * Config.ContainerPeriod
 		while true do
 			local thisStart = startsAt
 			for _, container in containers do
 				refill(container)
 			end
-			waitUntil(thisStart - WARNING_SECONDS)
-			notifyAll("Container auction in 1 minute!")
+			if now() < thisStart - WARNING_SECONDS then
+				waitUntil(thisStart - WARNING_SECONDS)
+				notifyAll("Container auction in 1 minute!")
+			end
 			waitUntil(thisStart)
 			runAuction()
 			startsAt = thisStart + Config.ContainerPeriod

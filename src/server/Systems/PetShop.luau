@@ -8,6 +8,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Pets = require(ReplicatedStorage.Shared.Pets)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Equipment = require(script.Parent.Equipment)
+local Passes = require(script.Parent.Passes)
 local PlayerData = require(script.Parent.PlayerData)
 local RateLimit = require(script.Parent.RateLimit)
 local Wallet = require(script.Parent.Wallet)
@@ -32,25 +33,34 @@ local function isNear(player: Player): boolean
 	return character ~= nil and (character:GetPivot().Position - egg.Position).Magnitude <= Config.Egg.reach
 end
 
-local function hatch(player: Player)
+-- count : 1, ou 3 avec le game pass Triple Hatch. Trois œufs coûtent trois fois le prix.
+local function hatch(player: Player, wanted: unknown)
 	local data = PlayerData.get(player)
-	if not data or not isNear(player) then
+	local count = if wanted == 1 then 1 elseif wanted == 3 then 3 else nil
+	if not data or not count or not isNear(player) then
 		return
 	end
-	if not Wallet.spend(player, data, Config.Egg.price) then
+	if count == 3 and not Passes.has(player, "tripleHatch") then
+		return
+	end
+	if not Wallet.spend(player, data, Config.Egg.price * count) then
 		Net.get("Notify"):FireClient(player, "Not enough coins yet.")
 		return
 	end
-	local def = Pets.roll(random)
-	local isNew = data.pets[def.id] == nil
-	if isNew then
-		-- Il suit le joueur tout de suite s'il reste une place.
-		data.pets[def.id] = #Pets.equipped(data.pets) < Config.PetSlots
-		publish(player, data)
-	else
-		Wallet.add(player, data, Config.Egg.refund)
+	local results: { { id: string, isNew: boolean } } = {}
+	for _ = 1, count do
+		local def = Pets.roll(random)
+		local isNew = data.pets[def.id] == nil
+		if isNew then
+			-- Il suit le joueur tout de suite s'il reste une place.
+			data.pets[def.id] = #Pets.equipped(data.pets) < Config.PetSlots
+		else
+			Wallet.add(player, data, Config.Egg.refund)
+		end
+		table.insert(results, { id = def.id, isNew = isNew })
 	end
-	Net.get("EggHatched"):FireClient(player, def.id, isNew)
+	publish(player, data)
+	Net.get("EggHatched"):FireClient(player, results)
 end
 
 local function equip(player: Player, id: unknown, wanted: unknown)
@@ -80,9 +90,9 @@ function PetShop.init(model: Instance)
 	prompt.Parent = egg
 	PlayerData.onLoaded(publish)
 	local mayHatch = RateLimit.new(0.8)
-	Net.get("HatchEgg").OnServerEvent:Connect(function(player)
+	Net.get("HatchEgg").OnServerEvent:Connect(function(player, count)
 		if mayHatch(player) then
-			hatch(player)
+			hatch(player, count)
 		end
 	end)
 	local mayEquip = RateLimit.new(0.15)

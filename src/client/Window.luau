@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Style = require(ReplicatedStorage.Shared.Style)
-local Toy = require(ReplicatedStorage.Shared.Toy)
 local ItemInfo = require(script.Parent.ItemInfo)
 local Ui = require(script.Parent.Ui)
 
@@ -38,7 +37,7 @@ local Window = {}
 function Window.new(
 	gui: ScreenGui,
 	title: string,
-	icon: { Toy.Piece },
+	icon: Ui.Picture,
 	size: Vector2,
 	onOpen: (() -> ())?,
 	onClose: (() -> ())?
@@ -80,7 +79,7 @@ function Window.new(
 	local limit = Instance.new("UITextSizeConstraint")
 	limit.MaxTextSize = 60
 	limit.Parent = titleText
-	local view = Ui.icon(content, icon, UDim2.fromOffset(98, 98))
+	local view = Ui.picture(content, icon, if typeof(icon) == "string" then 82 else 98)
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
 	view.Position = UDim2.fromOffset(14, 8)
 	view.ZIndex = 4
