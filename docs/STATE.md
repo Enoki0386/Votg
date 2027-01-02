@@ -2,6 +2,8 @@
 
 **Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. Fusionnée (PR 6) et publiée le 2027-01-02 sur son jeu Roblox « Votg » existant. Produits Robux de la Royal Box : plus tard, à sa demande (« Coming soon! » en attendant).
 
+**En cours : refonte low-poly pastel** (2027-01-02, branche `claude/project-thread-avpwwg`). Essai « boutique + menus » fait et essayé en solo dans Studio (PC et simulateur iPhone XR), avis du propriétaire attendu. Pas publié sur Roblox. Ensuite : île 1 complète (île, quai, garage, auction house au thème), puis bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
+
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
 2. Partir de la branche par défaut (`claude/project-thread-ji5ufi`).
@@ -32,7 +34,7 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 
 ## Repères
 - Réglages : `src/shared/Config.luau`. Objets : `src/shared/Items.luau` (ne pas renommer les clés, elles sont sauvegardées).
-- Style : `src/shared/Style.luau` (couleurs), `src/shared/Toy.luau` (modèles 3D), `src/client/Ui.luau` (interface).
+- Style : `src/shared/Style.luau` (couleurs), `src/shared/Toy.luau` (modèles 3D, `facet` taille les formes rondes en facettes), `src/client/Ui.luau` et `Window.luau` (interface), `Menu.luau` (barre du bas).
 - Serveur : `src/server/Systems/`. Carte : `assets/Map.rbxm`, générée par `scripts/build-map.luau` (le relancer écrase les retouches manuelles de ce fichier).
 - Sauvegarde : ProfileStore (copié dans `vendor/`, licence Apache 2.0).
 

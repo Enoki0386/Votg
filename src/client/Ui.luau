@@ -18,7 +18,7 @@ export type Plate = { base: Frame, face: Frame }
 local Ui = {}
 
 Ui.Pop = POP
-Ui.WellColor = Color3.fromRGB(18, 74, 168) -- fond creusé d'un panneau
+Ui.WellColor = C.well -- fond creusé d'un panneau
 
 function Ui.corner(parent: GuiObject, radius: number)
 	local corner = Instance.new("UICorner")
@@ -98,7 +98,7 @@ function Ui.text(parent: Instance, text: string, size: number, color: Color3?, s
 	return label
 end
 
--- Plaque en relief : contour foncé, tranche sombre en bas, reflet en haut.
+-- Plaque en relief : contour foncé, tranche sombre en bas, fin liseré clair en haut.
 function Ui.plate(
 	parent: Instance,
 	name: string,
@@ -112,10 +112,11 @@ function Ui.plate(
 	Ui.outline(base, 4)
 	local face = Ui.frame(base, "Face", UDim2.new(1, 0, 1, -LIP), light)
 	Ui.corner(face, radius)
-	local gloss = Ui.frame(face, "Gloss", UDim2.new(1, -10, 0.42, 0), C.white)
-	gloss.Position = UDim2.fromOffset(5, 4)
-	gloss.BackgroundTransparency = 0.74
-	Ui.corner(gloss, math.max(radius - 4, 4))
+	local shine = Ui.frame(face, "Shine", UDim2.new(1, -2 * math.max(radius, 10), 0, 4), C.white)
+	shine.AnchorPoint = Vector2.new(0.5, 0)
+	shine.Position = UDim2.new(0.5, 0, 0, 4)
+	shine.BackgroundTransparency = 0.5
+	Ui.corner(shine, 2)
 	return { base = base, face = face }
 end
 
@@ -155,6 +156,43 @@ function Ui.clickable(plate: Plate, onActivated: () -> ())
 	button.Activated:Connect(function()
 		onActivated()
 	end)
+end
+
+-- Gros bouton rond : icône 3D qui déborde, nom écrit dessous. Renvoie l'étiquette, pour un compteur.
+function Ui.round(
+	parent: Instance,
+	name: string,
+	diameter: number,
+	colors: { Color3 },
+	icon: { Toy.Piece },
+	onActivated: () -> ()
+): (Frame, TextLabel)
+	local holder = Ui.frame(parent, name, UDim2.fromOffset(diameter, diameter))
+	local plate =
+		Ui.plate(holder, "Plate", UDim2.fromScale(1, 1), colors[1], colors[2], math.ceil(diameter / 2))
+	local view = Ui.icon(plate.face, icon, UDim2.fromScale(0.96, 0.96))
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position = UDim2.fromScale(0.5, 0.44)
+	view.ZIndex = 2
+	local label = Ui.text(holder, name, 19, C.white, 3.5)
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.new(0.5, 0, 1, 0)
+	label.Size = UDim2.new(1, 40, 0, 24)
+	label.TextWrapped = false
+	label.ZIndex = 3
+	Ui.clickable(plate, onActivated)
+	return holder, label
+end
+
+-- Pastille de couleur avec un mot : rareté, état...
+function Ui.pill(parent: Instance, width: number): (Frame, (text: string, color: Color3) -> ())
+	local pill = Ui.frame(parent, "Pill", UDim2.fromOffset(width, 28), C.stone)
+	Ui.corner(pill, 14)
+	local label = Ui.text(pill, "", 18, C.white, 2)
+	return pill, function(text, color)
+		label.Text = text
+		pill.BackgroundColor3 = color
+	end
 end
 
 export type Button = {
@@ -208,7 +246,8 @@ function Ui.grid(parent: Instance, cell: Vector2): ScrollingFrame
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 12
-	scroll.ScrollBarImageColor3 = C.gold
+	scroll.ScrollBarImageColor3 = C.blueDark
+	scroll.Selectable = false -- à la manette, on va droit aux cartes
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.Parent = parent
@@ -260,8 +299,8 @@ function Ui.icon(
 	view.Name = "Icon"
 	view.Size = size
 	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(190, 184, 210)
-	view.LightColor = Color3.fromRGB(255, 250, 235)
+	view.Ambient = Color3.fromRGB(205, 204, 222)
+	view.LightColor = Color3.fromRGB(235, 230, 215)
 	view.LightDirection = Vector3.new(0.5, -1, 0.9)
 
 	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge

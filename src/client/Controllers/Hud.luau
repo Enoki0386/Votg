@@ -1,5 +1,5 @@
 --!strict
--- Compteurs, boutons de gauche et messages.
+-- Compteurs à droite, boutons de déplacement à gauche, messages en haut.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -16,7 +16,7 @@ local Teleport = require(script.Parent.Teleport)
 local C = Style.Color
 local MESSAGE_SECONDS = 3
 local MAX_MESSAGES = 4
-local TILE = 92
+local BUTTON = 82
 
 local Hud = {}
 
@@ -59,24 +59,26 @@ local function startMessages(): (text: string) -> ()
 	end
 end
 
--- Compteur : pastille foncée, icône 3D qui déborde à gauche. Renvoie la fonction de mise à jour.
+-- Compteur : pastille claire, icône 3D qui déborde à droite. Renvoie la fonction de mise à jour.
 local function addStat(
 	parent: Instance,
 	name: string,
 	icon: { Toy.Piece },
+	color: Color3,
 	order: number
 ): (text: string) -> ()
-	local pill = Ui.frame(parent, name, UDim2.fromOffset(122, 36), Color3.fromRGB(74, 48, 118))
+	local pill = Ui.frame(parent, name, UDim2.fromOffset(158, 40), C.panel)
 	pill.LayoutOrder = order
-	Ui.corner(pill, 18)
+	Ui.corner(pill, 20)
 	Ui.outline(pill, 4)
-	local view = Ui.icon(pill, icon, UDim2.fromOffset(50, 50))
+	local view = Ui.icon(pill, icon, UDim2.fromOffset(54, 54))
 	view.AnchorPoint = Vector2.new(0.5, 0.5)
-	view.Position = UDim2.new(0, 16, 0.5, -2)
+	view.Position = UDim2.new(1, -18, 0.5, -2)
 	view.ZIndex = 2
-	local label = Ui.text(pill, "", 23)
-	label.Position = UDim2.fromOffset(40, 0)
-	label.Size = UDim2.new(1, -46, 1, 0)
+	local label = Ui.text(pill, "", 26, color, 3)
+	label.Position = UDim2.fromOffset(10, 0)
+	label.Size = UDim2.new(1, -56, 1, 0)
+	label.TextXAlignment = Enum.TextXAlignment.Right
 	local scale = Instance.new("UIScale")
 	scale.Parent = pill
 	return function(text: string)
@@ -89,58 +91,43 @@ local function addStat(
 	end
 end
 
--- Gros bouton carré : icône 3D qui déborde en haut, nom en bas.
-function Hud.addTile(
-	parent: Instance,
-	name: string,
-	icon: { Toy.Piece },
-	colors: { Color3 },
-	order: number,
-	onActivated: () -> ()
-)
-	local plate = Ui.plate(parent, name, UDim2.fromOffset(TILE, TILE), colors[1], colors[2], 20)
-	plate.base.LayoutOrder = order
-	local view = Ui.icon(plate.face, icon, UDim2.fromOffset(88, 88))
-	view.AnchorPoint = Vector2.new(0.5, 0.5)
-	view.Position = UDim2.new(0.5, 0, 0.5, -11)
-	view.ZIndex = 2
-	local label = Ui.text(plate.face, name, 24, C.white, 3.5)
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 1, 5)
-	label.Size = UDim2.new(1, 20, 0, 28)
-	label.ZIndex = 3
-	Ui.clickable(plate, onActivated)
+-- Colonne collée à un bord de l'écran, centrée en hauteur.
+local function addColumn(gui: ScreenGui, name: string, size: Vector2, side: number, gap: number): Frame
+	local column = Ui.frame(gui, name, UDim2.fromOffset(size.X, size.Y))
+	column.AnchorPoint = Vector2.new(side, 0.5)
+	column.Position = UDim2.new(side, if side == 0 then 20 else -16, 0.45, 0)
+	Ui.autoScale(column)
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, gap)
+	layout.HorizontalAlignment = if side == 0
+		then Enum.HorizontalAlignment.Left
+		else Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = column
+	return column
 end
 
 function Hud.start(): ScreenGui
 	local player = Players.LocalPlayer
 	local gui = Ui.screen("VotgHud", 0)
 
-	local column = Ui.frame(gui, "Buttons", UDim2.fromOffset(130, 490))
-	column.AnchorPoint = Vector2.new(0, 0.5)
-	column.Position = UDim2.new(0, 26, 0.5, -10) -- remonté pour laisser la place aux effets (Buffs)
-	Ui.autoScale(column)
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 17)
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = column
-
-	local setCoins = addStat(column, "Coins", Toy.coin(), 0)
+	local stats = addColumn(gui, "Stats", Vector2.new(170, 160), 1, 14)
+	local setCoins = addStat(stats, "Coins", Toy.coin(), C.gold, 0)
 	local function refreshCoins()
 		setCoins(Format.number(Inventory.coins()))
 	end
 	player:GetAttributeChangedSignal("Coins"):Connect(refreshCoins)
 	refreshCoins()
 
-	local setCrates = addStat(column, "Crates", Toy.crate(), 1)
+	local setCrates = addStat(stats, "Crates", Toy.crate(), C.orange, 1)
 	local function refreshCrates()
 		local opened = player:GetAttribute("CratesOpened")
 		setCrates(tostring(if typeof(opened) == "number" then opened else 0))
 	end
 	player:GetAttributeChangedSignal("CratesOpened"):Connect(refreshCrates)
 	refreshCrates()
-	local setDamage = addStat(column, "Damage", Toy.glove(), 2)
+	local setDamage = addStat(stats, "Damage", Toy.glove(), C.red, 2)
 	local function refreshDamage()
 		local damage = player:GetAttribute("Damage")
 		setDamage(tostring(if typeof(damage) == "number" then damage else Config.BaseDamage))
@@ -149,13 +136,23 @@ function Hud.start(): ScreenGui
 	refreshDamage()
 
 	local showMessage = startMessages()
-	Hud.addTile(column, "Shop", Toy.shopIcon(), { C.blueLight, C.blueDark }, 4, function()
+	local buttons = addColumn(gui, "Buttons", Vector2.new(BUTTON, 340), 0, 26)
+	local function addButton(
+		name: string,
+		icon: { Toy.Piece },
+		colors: { Color3 },
+		order: number,
+		go: () -> ()
+	)
+		Ui.round(buttons, name, BUTTON, colors, icon, go).LayoutOrder = order
+	end
+	addButton("Shop", Toy.shopIcon(), { C.blue, C.blueDark }, 1, function()
 		if not Teleport.toShop() then
 			showMessage("Step on a green pad to claim a shop first!")
 		end
 	end)
-	Hud.addTile(column, "Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 5, Teleport.toSpawn)
-	Hud.addTile(column, "Auction", Toy.gavel(), { C.purple, C.purpleDark }, 6, Teleport.toAuction)
+	addButton("Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 2, Teleport.toSpawn)
+	addButton("Auction", Toy.gavel(), { C.purple, C.purpleDark }, 3, Teleport.toAuction)
 
 	Net.get("Notify").OnClientEvent:Connect(showMessage)
 	return gui

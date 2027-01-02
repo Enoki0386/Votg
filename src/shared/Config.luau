@@ -161,23 +161,23 @@ local rarities: { [Types.RarityId]: Types.Rarity } = {
 		order = 1,
 		weight = 60,
 		sellTimeScale = 1,
-		color = Color3.fromRGB(176, 184, 196),
+		color = Color3.fromRGB(184, 194, 212),
 	},
 	Uncommon = {
 		name = "Uncommon",
 		order = 2,
 		weight = 25,
 		sellTimeScale = 1.5,
-		color = Color3.fromRGB(96, 200, 112),
+		color = Color3.fromRGB(134, 210, 146),
 	},
-	Rare = { name = "Rare", order = 3, weight = 10, sellTimeScale = 2, color = Color3.fromRGB(80, 156, 255) },
-	Epic = { name = "Epic", order = 4, weight = 4, sellTimeScale = 3, color = Color3.fromRGB(184, 104, 255) },
+	Rare = { name = "Rare", order = 3, weight = 10, sellTimeScale = 2, color = Color3.fromRGB(122, 184, 250) },
+	Epic = { name = "Epic", order = 4, weight = 4, sellTimeScale = 3, color = Color3.fromRGB(194, 150, 248) },
 	Legendary = {
 		name = "Legendary",
 		order = 5,
 		weight = 1,
 		sellTimeScale = 4,
-		color = Color3.fromRGB(255, 184, 48),
+		color = Color3.fromRGB(255, 200, 92),
 	},
 }
 Config.Rarities = rarities

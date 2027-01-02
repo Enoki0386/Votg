@@ -19,12 +19,13 @@ local nameLabel: TextLabel
 local stateLabel: TextLabel
 local valueLabel: TextLabel
 local effectLabel: TextLabel
+local outline: UIStroke
 local owner: GuiObject?
 
 local ItemInfo = {}
 
 local function line(y: number, height: number, size: number, color: Color3): TextLabel
-	local label = Ui.text(box, "", size, color, 2.5)
+	local label = Ui.text(box, "", size, color, 0)
 	label.Position = UDim2.fromOffset(14, y)
 	label.Size = UDim2.new(1, -28, 0, height)
 	label.TextXAlignment = Enum.TextXAlignment.Left
@@ -33,15 +34,18 @@ end
 
 function ItemInfo.start()
 	gui = Ui.screen("VotgItemInfo", 12)
-	box = Ui.frame(gui, "ItemInfo", UDim2.fromOffset(WIDTH, HEIGHT), Color3.fromRGB(74, 48, 118))
+	box = Ui.frame(gui, "ItemInfo", UDim2.fromOffset(WIDTH, HEIGHT), C.panel)
 	box.Visible = false
 	Ui.corner(box, 18)
-	Ui.outline(box, 4)
+	outline = Instance.new("UIStroke")
+	outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	outline.Thickness = 5
+	outline.Parent = box
 	Ui.autoScale(box)
-	nameLabel = line(8, 32, 25, C.white)
-	stateLabel = line(40, 24, 18, C.white)
-	valueLabel = line(68, 36, 26, C.goldLight)
-	effectLabel = line(106, 26, 16, C.blueLight)
+	nameLabel = line(8, 32, 26, C.ink)
+	stateLabel = line(40, 24, 18, C.ink)
+	valueLabel = line(68, 36, 26, C.goldDark)
+	effectLabel = line(106, 26, 18, C.blueDark)
 end
 
 function ItemInfo.hide()
@@ -66,7 +70,8 @@ local function show(card: GuiObject, item: Types.OwnedItem)
 	owner = card
 	nameLabel.Text = def.name
 	stateLabel.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
-	stateLabel.TextColor3 = rarity.color:Lerp(C.white, 0.35)
+	stateLabel.TextColor3 = rarity.color:Lerp(C.ink, 0.3)
+	outline.Color = rarity.color
 	valueLabel.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
 	effectLabel.Text = Pricing.effectText(item.id, item.level)
 	box.Visible = true

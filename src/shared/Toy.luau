@@ -1,12 +1,13 @@
 --!strict
--- Modèles 3D « jouet » construits en blocs, sans aucun asset importé.
+-- Modèles 3D low-poly construits en blocs, sans aucun asset importé.
+-- cyl() et ball() décrivent des formes rondes : facet() les taille en facettes au moment de construire.
 -- Servent au décor, aux objets exposés et aux icônes de l'interface. Le bas est à y = 0, la face vers -Z.
 local Style = require(script.Parent.Style)
 
 local C = Style.Color
 local rgb = Color3.fromRGB
 
-type Kind = "Box" | "Ball" | "Cylinder" | "Wedge"
+type Kind = "Box" | "Ball" | "Cylinder" | "Wedge" | "Corner"
 
 export type Piece = {
 	kind: Kind,
@@ -76,7 +77,7 @@ local function neon(piece: Piece): Piece
 	return piece
 end
 
--- Bloc aux coins arrondis, vu de face (axe Z) ou de dessus (axe Y).
+-- Bloc aux coins coupés, vu de face (axe Z) ou de dessus (axe Y). r : taille de la coupe.
 local function rounded(
 	axis: "Y" | "Z",
 	sx: number,
@@ -89,6 +90,7 @@ local function rounded(
 	color: Color3
 ): { Piece }
 	local pieces: { Piece }
+	local cut = r * math.sqrt(2)
 	if axis == "Z" then
 		pieces = {
 			box(sx - 2 * r, sy, sz, x, y, z, color),
@@ -98,7 +100,7 @@ local function rounded(
 			for _, b in { -1, 1 } do
 				table.insert(
 					pieces,
-					cyl("Z", 2 * r, sz, x + a * (sx / 2 - r), y + b * (sy / 2 - r), z, color)
+					box(cut, cut, sz, x + a * (sx / 2 - r), y + b * (sy / 2 - r), z, color, 0, 0, 45)
 				)
 			end
 		end
@@ -111,7 +113,7 @@ local function rounded(
 			for _, b in { -1, 1 } do
 				table.insert(
 					pieces,
-					cyl("Y", 2 * r, sy, x + a * (sx / 2 - r), y, z + b * (sz / 2 - r), color)
+					box(cut, sy, cut, x + a * (sx / 2 - r), y, z + b * (sz / 2 - r), color, 0, 45, 0)
 				)
 			end
 		end
@@ -129,6 +131,109 @@ local function join(...: { Piece }): { Piece }
 	return all
 end
 
+-- Pyramide à base carrée, pointe en haut : quatre coins. y est le bas de la pyramide.
+local function pyramid(
+	width: number,
+	height: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3,
+	turn: number?
+): { Piece }
+	local pieces: { Piece } = {}
+	local base = place(x, y + height / 2, z, 0, turn)
+	for quarter = 0, 3 do
+		table.insert(pieces, {
+			kind = "Corner" :: Kind,
+			size = Vector3.new(width / 2, height, width / 2),
+			cframe = base * CFrame.Angles(0, quarter * math.pi / 2, 0) * CFrame.new(-width / 4, 0, width / 4),
+			color = color,
+		})
+	end
+	return pieces
+end
+
+-- Pan incliné : le côté haut est vers +Z.
+local function wedge(
+	sx: number,
+	sy: number,
+	sz: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3,
+	ry: number?
+): Piece
+	return { kind = "Wedge", size = Vector3.new(sx, sy, sz), cframe = place(x, y, z, 0, ry), color = color }
+end
+
+-- Taille une forme ronde en facettes plates. Les boîtes passent telles quelles.
+local OCTAGON = math.sqrt(2) - 1
+local SMOOTH = 1.25 -- en dessous, une boule est un détail (œil, reflet) : on garde une seule pièce
+
+local function facet(piece: Piece, out: { Piece })
+	local function add(size: Vector3, offset: CFrame)
+		local copy = table.clone(piece)
+		copy.kind = "Box"
+		copy.size = size
+		copy.cframe = piece.cframe * offset
+		table.insert(out, copy)
+	end
+	local size = piece.size
+	if piece.kind == "Cylinder" then
+		local d = size.Y
+		if d < 0.6 then
+			add(Vector3.new(size.X, d * 0.88, d * 0.88), CFrame.new())
+			return
+		end
+		-- Huit côtés, ou six pour les petites pièces.
+		local count = if d < 2.6 then 3 else 4
+		local side = d * (if count == 3 then 1 / math.sqrt(3) else OCTAGON)
+		for index = 0, count - 1 do
+			add(Vector3.new(size.X, d, side), CFrame.Angles((index + 0.5) * math.pi / count, 0, 0))
+		end
+	elseif piece.kind == "Ball" and math.max(size.X, size.Y, size.Z) >= SMOOTH then
+		-- Trois blocs croisés, puis les douze arêtes coupées.
+		add(Vector3.new(size.X, size.Y * OCTAGON, size.Z * OCTAGON), CFrame.new())
+		add(Vector3.new(size.X * OCTAGON, size.Y, size.Z * OCTAGON), CFrame.new())
+		add(Vector3.new(size.X * OCTAGON, size.Y * OCTAGON, size.Z), CFrame.new())
+		local round = size.X == size.Y and size.Y == size.Z
+		local half = size / 2
+		local function edges(a: number, b: number, length: number, turn: CFrame)
+			if round then
+				for _, angle in { 45, -45 } do
+					add(
+						Vector3.new(2 * a, 2 * a * OCTAGON, length),
+						turn * CFrame.Angles(0, 0, math.rad(angle))
+					)
+				end
+				return
+			end
+			for _, sideA in { -1, 1 } do
+				for _, sideB in { -1, 1 } do
+					local run = Vector2.new(a * (1 - OCTAGON), b * (1 - OCTAGON))
+					local thick = math.min(a, b) * 0.7
+					local middle = Vector3.new(sideA * a, sideB * b, 0) * ((1 + OCTAGON) / 2)
+					local angle = math.atan2(-sideA * sideB * run.Y, run.X)
+					local normal = Vector3.new(sideA * run.Y, sideB * run.X, 0).Unit
+					add(
+						Vector3.new(run.Magnitude, thick, length),
+						turn * CFrame.new(middle - normal * (thick / 2)) * CFrame.Angles(0, 0, angle)
+					)
+				end
+			end
+		end
+		edges(half.X, half.Y, size.Z * OCTAGON, CFrame.new())
+		edges(half.Z, half.Y, size.X * OCTAGON, CFrame.Angles(0, math.pi / 2, 0))
+		edges(half.X, half.Z, size.Y * OCTAGON, CFrame.Angles(math.pi / 2, 0, 0))
+	else
+		table.insert(out, piece)
+	end
+end
+
+Toy.pyramid = pyramid
+Toy.wedge = wedge
 Toy.box = box
 Toy.ball = ball
 Toy.cyl = cyl
@@ -712,37 +817,52 @@ end
 -- Décor
 function Toy.tree(dark: Color3, light: Color3): { Piece }
 	return {
-		cyl("Y", 2, 6, 0, 3, 0, C.woodDark),
-		ball(4.2, 1.6, 4.2, 0, 0.1, 0, C.woodDark),
-		ball(10, 9, 10, 0, 8.6, 0, dark),
-		ball(8.2, 8, 8.2, 0.3, 11.6, -0.2, light),
-		ball(5, 5, 5, -0.4, 14.8, 0.2, light),
-		ball(4.6, 4.6, 4.6, 3.6, 8.4, -1.4, light),
-		ball(4, 4, 4, -3.6, 9.4, 1.4, light),
+		cyl("Y", 1.8, 6.4, 0, 3.2, 0, C.woodDark),
+		ball(9, 9, 9, 0, 9, 0, dark),
+		ball(6.4, 6.4, 6.4, 0.6, 13, -0.4, light),
 	}
+end
+
+-- Sapin : trois pyramides empilées et tournées.
+function Toy.pine(dark: Color3, light: Color3): { Piece }
+	return join(
+		{ cyl("Y", 1.7, 3.4, 0, 1.7, 0, C.woodDark) },
+		pyramid(10, 7.6, 0, 2.8, 0, dark),
+		pyramid(8.2, 6.6, 0, 6.8, 0, dark:Lerp(light, 0.5), 30),
+		pyramid(6, 6, 0, 10.6, 0, light, 60)
+	)
 end
 
 function Toy.bush(color: Color3): { Piece }
 	return {
-		ball(4, 3.4, 3.6, 0, 1.1, 0, color),
-		ball(3, 2.6, 3, 2, 0.8, 0.2, color),
-		ball(2.8, 2.2, 2.8, -1.9, 0.7, -0.2, color),
+		ball(3.6, 3.6, 3.6, 0, 1, 0, color),
+		box(2.4, 2, 2.4, 2, 0.8, 0.2, color, 20, 35, 15),
 	}
 end
 
 function Toy.flower(color: Color3): { Piece }
 	return {
-		cyl("Y", 0.25, 1.4, 0, 0.7, 0, C.greenDark),
-		ball(1.4, 0.7, 1.4, 0, 1.5, 0, color),
-		ball(0.6, 0.6, 0.6, 0, 1.8, 0, C.goldLight),
+		box(0.25, 1.5, 0.25, 0, 0.75, 0, C.greenDark),
+		box(1.2, 0.35, 1.2, 0, 1.5, 0, color),
+		box(1.2, 0.3, 1.2, 0, 1.5, 0, color, 0, 45),
+		box(0.5, 0.35, 0.5, 0, 1.75, 0, C.goldLight),
 	}
 end
 
 function Toy.rock(): { Piece }
 	return {
-		ball(4, 3, 3.6, 0, 0.9, 0, C.stone),
-		ball(2.4, 1.8, 2.4, 1.9, 0.5, -0.8, C.stoneDark),
+		box(3.2, 2.6, 3, 0, 0.9, 0, C.stone, 18, 30, 12),
+		box(2, 1.7, 1.9, 1.9, 0.5, -0.8, C.stoneDark, 30, 10, 20),
 	}
+end
+
+-- Plot de chantier.
+function Toy.cone(): { Piece }
+	return join(
+		{ box(2, 0.3, 2, 0, 0.15, 0, C.orangeDark) },
+		pyramid(1.5, 3, 0, 0.3, 0, C.orange),
+		{ box(0.98, 0.5, 0.98, 0, 1.5, 0, C.white) }
+	)
 end
 
 function Toy.lamp(color: Color3): { Piece }
@@ -759,21 +879,52 @@ end
 function Toy.barrel(color: Color3, dark: Color3): { Piece }
 	return {
 		cyl("Y", 3, 4, 0, 2, 0, color),
-		cyl("Y", 3.25, 0.4, 0, 0.3, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 1.5, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 2.7, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 3.9, 0, dark),
+		cyl("Y", 3.3, 0.5, 0, 1.3, 0, dark),
+		cyl("Y", 3.3, 0.5, 0, 3.6, 0, dark),
 	}
+end
+
+-- Servante d'atelier à tiroirs, face vers -Z.
+function Toy.toolChest(color: Color3, dark: Color3): { Piece }
+	local pieces = {
+		box(5, 4.2, 3, 0, 2.6, 0, color),
+		box(5.3, 0.4, 3.3, 0, 4.8, 0, C.dark),
+		box(4.4, 0.5, 2.6, 0, 0.4, 0, C.dark),
+		box(2, 1, 1.4, -1, 5.4, 0, dark),
+		box(1.2, 0.3, 0.3, -1, 6.1, 0, C.metal),
+	}
+	for row = 0, 2 do
+		table.insert(pieces, box(4.4, 1, 0.3, 0, 1.5 + row * 1.25, -1.5, dark))
+		table.insert(pieces, box(2, 0.25, 0.4, 0, 1.7 + row * 1.25, -1.6, C.metal))
+	end
+	return pieces
+end
+
+-- Palettes empilées et un carton dessus.
+function Toy.pallets(): { Piece }
+	local pieces = {
+		box(3, 2.4, 2.6, -0.5, 4, 0.3, C.woodLight, 0, 14),
+		box(3.05, 2.45, 0.6, -0.5, 4, 0.3, C.wall, 0, 14),
+	}
+	for level = 0, 2 do
+		local y, turn = 0.45 + level * 0.95, level * 5 - 4
+		for _, z in { -2, 0, 2 } do
+			table.insert(pieces, box(6, 0.5, 0.7, 0, y - 0.15, z, C.woodDark, 0, turn))
+		end
+		for _, x in { -2.4, -0.8, 0.8, 2.4 } do
+			table.insert(pieces, box(1.2, 0.25, 5, x, y + 0.2, 0, C.wood, 0, turn))
+		end
+	end
+	return pieces
 end
 
 function Toy.tireStack(): { Piece }
 	local pieces: { Piece } = {}
 	for i, x in { 0, 0.3, -0.2 } do
 		local y = (i - 1) * 1.3 + 0.65
-		table.insert(pieces, cyl("Y", 4.2, 1.2, x, y, 0, C.rubber))
-		table.insert(pieces, cyl("Y", 3.7, 1.35, x, y, 0, rgb(84, 76, 110)))
-		table.insert(pieces, cyl("Y", 2, 1.4, x, y, 0, C.ink))
+		table.insert(pieces, cyl("Y", 4.2 - i * 0.1, 1.15, x, y, 0, if i == 2 then C.dark else C.rubber))
 	end
+	table.insert(pieces, cyl("Y", 2, 0.2, -0.2, 3.85, 0, C.ink))
 	return pieces
 end
 
@@ -805,10 +956,8 @@ end
 
 function Toy.cloud(): { Piece }
 	return {
-		ball(34, 13, 20, 0, 0, 0, C.white),
-		ball(20, 15, 16, -12, 2, 2, C.white),
-		ball(24, 19, 18, 8, 5, 0, C.white),
-		ball(16, 10, 14, 20, -1, -2, C.white),
+		ball(34, 12, 20, 0, 0, 0, C.white),
+		ball(18, 18, 18, 5, 5, 0, C.white),
 	}
 end
 
@@ -822,7 +971,11 @@ function Toy.build(
 ): { Part }
 	local factor = scale or 1
 	local parts: { Part } = {}
+	local cut: { Piece } = {}
 	for _, piece in pieces do
+		facet(piece, cut)
+	end
+	for _, piece in cut do
 		local part = Instance.new("Part")
 		part.Name = piece.kind
 		part.Anchored = true
@@ -838,10 +991,10 @@ function Toy.build(
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.CanCollide = collide == true
 		part.CanTouch = false
-		if piece.kind == "Cylinder" then
-			part.Shape = Enum.PartType.Cylinder
-		elseif piece.kind == "Wedge" then
+		if piece.kind == "Wedge" then
 			part.Shape = Enum.PartType.Wedge
+		elseif piece.kind == "Corner" then
+			part.Shape = Enum.PartType.CornerWedge
 		elseif piece.kind == "Ball" and piece.size.X == piece.size.Y and piece.size.X == piece.size.Z then
 			part.Shape = Enum.PartType.Ball
 		elseif piece.kind == "Ball" then

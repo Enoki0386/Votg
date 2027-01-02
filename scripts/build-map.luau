@@ -114,14 +114,12 @@ local function addTree(parent, x, z, scale)
 	if isHouse(x, z, 2) then
 		return
 	end
-	local palettes = {
-		{ Color3.fromRGB(44, 168, 74), Color3.fromRGB(78, 204, 84) },
-		{ Color3.fromRGB(30, 156, 104), Color3.fromRGB(56, 196, 122) },
-		{ Color3.fromRGB(240, 96, 156), Color3.fromRGB(255, 146, 190) },
-	}
 	local roll = random(0, 1)
-	local palette = palettes[if roll < 0.55 then 1 elseif roll < 0.86 then 2 else 3]
-	prop(parent, "Tree", Toy.tree(palette[1], palette[2]), at(x, 0, z, random(0, 360)), scale)
+	local pieces = if roll < 0.45
+		then Toy.pine(C.leaf, C.leafLight)
+		elseif roll < 0.85 then Toy.tree(C.leaf, C.leafLight)
+		else Toy.tree(C.pinkDark:Lerp(C.pink, 0.6), C.pink:Lerp(C.white, 0.25))
+	prop(parent, "Tree", pieces, at(x, 0, z, random(0, 360)), scale)
 	blocker(parent, Vector3.new(2, 12, 2) * scale, CFrame.new(x, 6 * scale, z))
 end
 
@@ -185,7 +183,7 @@ local function buildGround(parent)
 	end
 
 	-- Collines rondes et forêt sur le pourtour, hors des zones de jeu.
-	local greens = { C.grassSide, Color3.fromRGB(84, 184, 62), Color3.fromRGB(58, 172, 84) }
+	local greens = { C.grassSide, C.grassSide:Lerp(C.grass, 0.5), C.leaf }
 	local z = GROUND_CENTER.Z - halfZ + 8
 	while z < GROUND_CENTER.Z + halfZ do
 		for _, side in { -1, 1 } do
@@ -237,7 +235,7 @@ local function buildGround(parent)
 		)
 	end
 
-	for _ = 1, 16 do
+	for _ = 1, 12 do
 		local cframe = at(random(-320, 320), random(130, 190), random(-320, 420), random(0, 360))
 		detail(decor, "Cloud", Toy.cloud(), cframe, random(0.8, 1.6))
 	end
@@ -354,20 +352,6 @@ local function buildPlaza(parent)
 	end)
 end
 
--- Auvent rayé : pans inclinés et festons ronds.
-local function awning(width, y, z, main)
-	local pieces = {}
-	local count = 13
-	local stripe = width / count
-	for index = 1, count do
-		local color = if index % 2 == 1 then main else C.white
-		local x = (index - (count + 1) / 2) * stripe
-		table.insert(pieces, Toy.box(stripe, 0.5, 6.4, x, y, z, color, -28))
-		table.insert(pieces, Toy.cyl("Z", stripe, 0.5, x, y - 1.55, z - 2.75, color))
-	end
-	return pieces
-end
-
 local function buildPlot(parent, index, origin)
 	local model = create("Model", parent, { Name = `Plot{index}` })
 	local decor = create("Folder", model, { Name = "Decor" })
@@ -382,109 +366,218 @@ local function buildPlot(parent, index, origin)
 	end
 
 	-- Repère local : -Z = avenue, +Z = fond. Boutique : X -27..27, Z -10..28.
-	-- Terrain arrondi, liseré à la couleur de la boutique.
-	decorate(Toy.rounded("Y", size + 1, 0.7, size + 1, 5, 0, 0.1, 0, dark), nil, 1, true)
-	decorate(Toy.rounded("Y", size - 1, 0.8, size - 1, 4.4, 0, 0.15, 0, C.path), nil, 1, true)
-	local floor = add("Floor", Vector3.new(size - 6, 0.8, size - 6), Vector3.new(0, 0.16, 0), C.path)
+	-- Un petit hangar abandonné, retapé : tôle ondulée, poutres d'acier, bois de palette.
+	local steel, steelDark = C.stone, C.stoneDark
+	local concrete, concreteDark = C.stone:Lerp(C.wall, 0.55), C.stone:Lerp(C.wall, 0.25)
+	local sheet = main:Lerp(C.wall, 0.78)
+	local sheetRib = main:Lerp(C.wall, 0.62)
+
+	-- Dalle de béton, liseré à la couleur de la boutique.
+	decorate(Toy.rounded("Y", size + 1, 0.7, size + 1, 4, 0, 0.1, 0, dark), nil, 1, true)
+	decorate(Toy.rounded("Y", size - 1, 0.8, size - 1, 3.5, 0, 0.15, 0, concrete), nil, 1, true)
+	local floor = add("Floor", Vector3.new(size - 6, 0.8, size - 6), Vector3.new(0, 0.16, 0), concrete)
 	floor.CastShadow = false
-	-- Parterres devant les vitrines.
+
+	-- Devant les vitrines : terre-plein d'herbe, buissons et matériel de chantier.
 	for _, side in { -1, 1 } do
-		decorate(Toy.rounded("Y", 19, 0.9, 12, 2, side * 18.5, 0.25, -21.5, C.curb), nil, 1, true)
-		decorate(Toy.rounded("Y", 18, 1, 11, 1.8, side * 18.5, 0.28, -21.5, C.grass), nil, 1, true)
-		for _, x in { 14, 23 } do
-			detail(decor, "Bush", Toy.bush(C.greenDark), origin * at(side * x, 0.7, -18.2, 0), 0.95)
-		end
-		for flower = 1, 7 do
-			local color = if flower % 2 == 0 then C.white else main
-			local cframe = origin * at(side * 18.5 + (flower - 4) * 2.3, 0.75, -22.6 - (flower % 2) * 1.6, 0)
-			detail(decor, "Flower", Toy.flower(color), cframe, 0.9)
+		decorate(Toy.rounded("Y", 19, 0.9, 11, 2, side * 18.5, 0.25, -21.5, C.woodDark), nil, 1, true)
+		decorate(Toy.rounded("Y", 17.8, 1, 9.8, 1.6, side * 18.5, 0.3, -21.5, C.grass), nil, 1, true)
+		detail(decor, "Bush", Toy.bush(C.leaf), origin * at(side * 24, 0.6, -20, side * 40), 1)
+		detail(decor, "Bush", Toy.bush(C.leafLight), origin * at(side * 14, 0.6, -23.6, side * 70), 0.7)
+		detail(decor, "Rock", Toy.rock(), origin * at(side * 19.5, 0.6, -24, side * 25), 0.6)
+		for flower = 1, 3 do
+			local cframe = origin * at(side * (15.5 + flower * 1.7), 0.75, -19.6 - (flower % 2) * 1.3, 0)
+			detail(decor, "Flower", Toy.flower(if flower % 2 == 0 then C.white else main), cframe, 0.85)
 		end
 		decorate(Toy.lamp(main), CFrame.new(side * 28.5, 0.5, -29), 0.85, true)
+		decorate(Toy.cone(), CFrame.new(side * 8, 0.6, -27.5), 0.8)
 	end
 
-	-- Sol de boutique en damier.
-	add("ShopFloor", Vector3.new(54, 0.3, 38), Vector3.new(0, 0.65, 9), C.white)
-	local columns, rows = 9, 6
-	local tileX, tileZ = 54 / columns, 38 / rows
-	for column = 0, columns - 1 do
-		for row = 0, rows - 1 do
+	-- Sol de l'atelier : grandes dalles de béton, et marquage peint au sol.
+	add("ShopFloor", Vector3.new(54, 0.3, 38), Vector3.new(0, 0.65, 9), C.wall)
+	for column = 0, 4 do
+		for row = 0, 3 do
 			if (column + row) % 2 == 0 then
-				local tile = addPart(
+				local slab = addPart(
 					decor,
 					"FloorTile",
-					Vector3.new(tileX, 0.1, tileZ),
-					origin * CFrame.new(-27 + (column + 0.5) * tileX, 0.78, -10 + (row + 0.5) * tileZ),
-					main:Lerp(C.white, 0.72)
+					Vector3.new(10.6, 0.1, 9.3),
+					origin * CFrame.new(-27 + (column + 0.5) * 10.8, 0.78, -10 + (row + 0.5) * 9.5),
+					concreteDark:Lerp(C.wall, 0.45)
 				)
-				tile.CastShadow = false
+				slab.CastShadow = false
+			end
+		end
+	end
+	-- Zone de l'établi, délimitée comme un poste de garage.
+	local function paint(sx, sz, x, z, color)
+		for _, part in decorate({ Toy.box(sx, 0.1, sz, x, 0.81, z, color) }) do
+			part.CastShadow = false
+		end
+	end
+	paint(11, 17, -20.5, 13, main:Lerp(C.wall, 0.5))
+	paint(0.5, 17.5, -15, 13, main)
+	paint(11, 0.5, -20.5, 4.5, main)
+	paint(11, 0.5, -20.5, 21.5, main)
+	-- Seuil rayé, sous la porte.
+	for stripe = 0, 6 do
+		paint(2, 1.8, -6 + stripe * 2, -9.4, if stripe % 2 == 0 then C.gold else C.dark)
+	end
+
+	-- Murs de tôle : muret de béton, nervures verticales, poutre en haut.
+	local function wall(name, wallSize, position, alongX)
+		add(name, wallSize, position, sheet)
+		local length = if alongX then wallSize.X else wallSize.Z
+		local pieces = {
+			Toy.box(wallSize.X + 0.9, 2.8, wallSize.Z + 0.9, position.X, 1.9, position.Z, concreteDark),
+			Toy.box(wallSize.X + 1, 1.1, wallSize.Z + 1, position.X, 18.6, position.Z, steelDark),
+			Toy.box(wallSize.X + 0.7, 0.7, wallSize.Z + 0.7, position.X, 11, position.Z, steel),
+		}
+		local ribs = math.floor(length / 3)
+		for index = 1, ribs do
+			local offset = (index - (ribs + 1) / 2) * (length / ribs)
+			table.insert(
+				pieces,
+				if alongX
+					then Toy.box(1.3, 15, 1.5, position.X + offset, 10.5, position.Z, sheetRib)
+					else Toy.box(1.5, 15, 1.3, position.X, 10.5, position.Z + offset, sheetRib)
+			)
+		end
+		for _, part in decorate(pieces) do
+			part.CastShadow = false
+		end
+	end
+	wall("BackWall", Vector3.new(54, 18, 1), Vector3.new(0, 9.4, 27.5), true)
+	wall("LeftWall", Vector3.new(1, 18, 37), Vector3.new(-26.5, 9.4, 8.5))
+	wall("RightWall", Vector3.new(1, 18, 37), Vector3.new(26.5, 9.4, 8.5))
+	-- Plaques de réparation boulonnées sur les murs extérieurs.
+	for _, side in { -1, 1 } do
+		decorate({
+			Toy.box(0.3, 4.6, 6, side * 27.35, 7, 2, steel, side * 4),
+			Toy.box(0.3, 3.4, 4.2, side * 27.35, 14.6, 17, C.woodLight, side * -6),
+			Toy.box(0.4, 0.5, 4.8, side * 27.5, 14.6, 17, C.wood, side * 32),
+		})
+	end
+
+	-- Poteaux en I aux quatre coins et de part et d'autre de la porte.
+	local function column(x, z, height)
+		decorate({
+			Toy.box(2, height, 0.45, x, height / 2 + 0.5, z - 0.8, steelDark),
+			Toy.box(2, height, 0.45, x, height / 2 + 0.5, z + 0.8, steelDark),
+			Toy.box(0.7, height, 1.4, x, height / 2 + 0.5, z, steel),
+			Toy.box(2.8, 1, 2.8, x, 1, z, concreteDark),
+		}, nil, 1, true)
+	end
+	for _, x in { -26.5, 26.5 } do
+		column(x, -9.5, 18.6)
+		column(x, 27.5, 18.6)
+	end
+	column(-7.4, -9.5, 18.6)
+	column(7.4, -9.5, 18.6)
+
+	-- Charpente apparente : quatre fermes d'acier et leurs pannes, comme dans un hangar.
+	local RIDGE, EAVE = 27, 19.8
+	local slope = math.deg(math.atan2(RIDGE - EAVE, 27))
+	local rafter = 27 / math.cos(math.rad(slope))
+	for index, z in { -9.5, 3, 15.5, 27.5 } do
+		local pieces = {
+			Toy.box(56, 1.1, 0.9, 0, EAVE, z, steelDark),
+			Toy.box(0.7, RIDGE - EAVE, 0.7, 0, (RIDGE + EAVE) / 2, z, steel),
+		}
+		for _, side in { -1, 1 } do
+			table.insert(
+				pieces,
+				Toy.box(rafter + 1.4, 1.1, 1.1, side * 13.5, (RIDGE + EAVE) / 2, z, main, 0, 0, side * -slope)
+			)
+			table.insert(pieces, Toy.box(0.6, 4, 0.6, side * 12, EAVE + 2, z, steel))
+			table.insert(pieces, Toy.box(13, 0.6, 0.6, side * 6, EAVE + 3.4, z, steel, 0, 0, side * 30))
+		end
+		-- Plaques d'assemblage au faîte.
+		table.insert(pieces, Toy.box(3, 2, 1.3, 0, RIDGE - 0.3, z, steelDark))
+		decorate(pieces)
+		-- Suspensions d'atelier, entre les fermes.
+		if index == 2 or index == 3 then
+			for _, x in { -13, 13 } do
+				decorate({
+					Toy.box(0.2, 3, 0.2, x, EAVE - 1.8, z, C.dark),
+					Toy.cyl("Y", 1.4, 0.9, x, EAVE - 3.4, z, C.dark),
+					Toy.cyl("Y", 3.4, 0.8, x, EAVE - 4.1, z, main),
+					Toy.neon(Toy.cyl("Y", 2.2, 0.5, x, EAVE - 4.6, z, C.goldLight)),
+				})
+			end
+		end
+	end
+	for _, side in { -1, 1 } do
+		for _, part in { 0.25, 0.6, 0.94 } do
+			local y = RIDGE + (EAVE - RIDGE) * part + 0.9
+			decorate({ Toy.box(0.8, 0.8, 39.4, side * 27 * part, y, 9, C.wood, 0, 0, side * -slope) })
+		end
+		-- Quelques tôles restent sur le toit, au-dessus des étagères : une manque.
+		for sheetIndex = 0, 3 do
+			if not (side == 1 and sheetIndex == 1) then
+				local along = (sheetIndex + 0.5) / 4
+				local tint = if sheetIndex % 2 == 0 then sheet else sheetRib
+				decorate({
+					Toy.box(
+						rafter / 4 - 0.1,
+						0.35,
+						11.4,
+						side * 27 * along,
+						RIDGE + (EAVE - RIDGE) * along + 1.5,
+						22.6,
+						tint,
+						0,
+						0,
+						side * -slope
+					),
+				})
 			end
 		end
 	end
 
-	-- Murs clairs, soubassement et corniche à la couleur de la boutique.
-	local function wall(name, wallSize, position)
-		add(name, wallSize, position, C.wall)
-		local base = Vector3.new(wallSize.X + 0.4, 3, wallSize.Z + 0.4)
-		local cornice = Vector3.new(wallSize.X + 1, 1.4, wallSize.Z + 1)
-		decorate({
-			Toy.box(base.X, base.Y, base.Z, position.X, 2, position.Z, main),
-			Toy.box(base.X + 0.2, 0.5, base.Z + 0.2, position.X, 3.6, position.Z, C.white),
-			Toy.box(cornice.X, cornice.Y, cornice.Z, position.X, 18.9, position.Z, dark),
-			Toy.box(cornice.X + 0.4, 0.6, cornice.Z + 0.4, position.X, 19.7, position.Z, C.white),
-		})
-	end
-	wall("BackWall", Vector3.new(54, 18, 1), Vector3.new(0, 9.4, 27.5))
-	wall("LeftWall", Vector3.new(1, 18, 37), Vector3.new(-26.5, 9.4, 8.5))
-	-- Murs extérieurs : un médaillon doré entre deux fenêtres.
+	-- Façade : deux vitrines d'atelier et une entrée de 14 studs de large, sous un rideau de fer relevé.
 	for _, side in { -1, 1 } do
-		local x = side * 27.1
+		local x = side * 17
+		add("WindowBase", Vector3.new(17.4, 2.4, 1.2), Vector3.new(x, 1.7, -9.5), concreteDark)
 		decorate({
-			Toy.cyl("X", 6.6, 0.3, x, 8.6, 9, C.ink),
-			Toy.cyl("X", 5.8, 0.5, x, 8.6, 9, C.gold),
-			Toy.cyl("X", 4.4, 0.6, x, 8.6, 9, C.goldDark),
-			Toy.cyl("X", 4, 0.7, x, 8.6, 9, C.goldLight),
-			Toy.box(0.3, 5, 5.6, x, 8.6, -1, C.white),
-			Toy.box(0.5, 4, 4.6, x, 8.6, -1, C.blueLight),
-			Toy.box(0.3, 5, 5.6, x, 8.6, 19, C.white),
-			Toy.box(0.5, 4, 4.6, x, 8.6, 19, C.blueLight),
+			Toy.box(18, 0.6, 2, x, 3.1, -9.5, C.woodLight),
+			Toy.box(18, 0.8, 1.2, x, 14.2, -9.5, steelDark),
+			Toy.box(18, 3.4, 0.9, x, 16.4, -9.5, sheet),
+			Toy.box(18, 0.45, 0.8, x, 10.6, -9.5, steelDark),
+			Toy.box(0.45, 11, 0.8, x - 3, 8.8, -9.5, steelDark),
+			Toy.box(0.45, 11, 0.8, x + 3, 8.8, -9.5, steelDark),
 		})
-	end
-	wall("RightWall", Vector3.new(1, 18, 37), Vector3.new(26.5, 9.4, 8.5))
-	for _, x in { -26.5, 26.5 } do
-		for _, z in { -9.5, 27.5 } do
-			decorate({
-				Toy.cyl("Y", 2.4, 19.6, x, 10, z, C.white),
-				Toy.cyl("Y", 2.8, 1, x, 1, z, dark),
-				Toy.cyl("Y", 3, 1, x, 19.9, z, dark),
-				Toy.ball(2.2, 2.2, 2.2, x, 21.2, z, C.gold),
-			}, nil, 1, true)
-		end
-	end
-
-	-- Façade : deux vitrines encadrées et une entrée de 14 studs de large, 14 de haut.
-	for _, side in { -1, 1 } do
-		local x = side * 16.5
-		add("WindowBase", Vector3.new(19, 2.4, 1.2), Vector3.new(x, 1.7, -9.5), main)
-		decorate({
-			Toy.box(19.4, 0.6, 1.9, x, 3.1, -9.5, C.white),
-			Toy.box(19, 0.7, 1.2, x, 14.2, -9.5, C.white),
-			Toy.box(0.7, 11.2, 1.2, side * 7.4, 8.8, -9.5, C.white),
-			Toy.box(0.5, 11.2, 0.7, x, 8.8, -9.5, C.white),
-		})
-		local glass = add("Window", Vector3.new(19, 11, 0.3), Vector3.new(x, 8.7, -9.5), C.blueLight)
-		glass.Transparency = 0.72
+		local glass = add("Window", Vector3.new(18, 11, 0.3), Vector3.new(x, 8.7, -9.5), C.blueLight)
+		glass.Transparency = 0.75
 		glass.CastShadow = false
 	end
-	-- Solides : la caméra passe ainsi devant au lieu de rester cachée derrière.
-	decorate(awning(55, 16.2, -12.4, main), nil, 1, true)
+	decorate({
+		Toy.cyl("X", 3, 13.4, 0, 16.9, -9.5, steel),
+		Toy.box(13, 1, 0.5, 0, 15.1, -9.5, C.metal),
+		Toy.box(13, 0.5, 0.7, 0, 14.5, -9.5, main),
+	})
+	-- Auvent de tôle à bandes. Solide : la caméra passe devant au lieu de rester cachée derrière.
+	local awning = {}
+	for index = 1, 9 do
+		local color = if index % 2 == 1 then main else C.wall
+		table.insert(awning, Toy.box(6.1, 0.45, 6.6, (index - 5) * 6.1, 16.6, -12.8, color, -24))
+	end
+	for _, x in { -27, -7.4, 7.4, 27 } do
+		table.insert(awning, Toy.box(0.5, 0.5, 6.4, x, 14.3, -12.2, steelDark, 32))
+	end
+	decorate(awning, nil, 1, true)
 
-	-- Enseigne arrondie, puis l'emblème.
-	decorate(Toy.rounded("Z", 44, 6.4, 1.6, 2.2, 0, 20.4, -9.8, C.ink), nil, 1, true)
-	decorate(Toy.rounded("Z", 43, 5.4, 2, 1.9, 0, 20.4, -9.8, main))
-	local sign = add("Sign", Vector3.new(41, 4.6, 0.2), Vector3.new(0, 20.4, -10.85), main)
+	-- Enseigne de bois cerclée d'acier, puis l'emblème.
+	decorate(Toy.rounded("Z", 37, 6.8, 1.2, 1.4, 0, 22, -11, C.dark), nil, 1, true)
+	decorate(Toy.rounded("Z", 36, 5.8, 1.6, 1.1, 0, 22, -11, main))
+	decorate({
+		Toy.box(0.6, 5, 0.6, -13, 20, -10.2, steelDark),
+		Toy.box(0.6, 5, 0.6, 13, 20, -10.2, steelDark),
+	})
+	local sign = add("Sign", Vector3.new(34, 4.8, 0.2), Vector3.new(0, 22, -11.9), main)
 	sign.CastShadow = false
 	addText(sign, "For Rent")
-	decorate(Toy.emblem(), CFrame.new(0, 23.4, -9.8), 1.15)
+	decorate(Toy.emblem(), CFrame.new(0, 25.6, -10.6), 1.1)
 
 	-- Repère invisible : les scripts y posent objets et invites.
 	local function anchor(name, partSize, cframe)
@@ -497,19 +590,23 @@ local function buildPlot(parent, index, origin)
 		return part
 	end
 
-	-- Comptoir, caisse enregistreuse, et tablette tournée vers le vendeur.
-	add("Counter", Vector3.new(16, 3.2, 2.6), Vector3.new(0, 2.4, 15), main)
-	decorate(Toy.rounded("Y", 18, 3.2, 3.4, 1.4, 0, 2.4, 15, main), nil, 1, true)
-	decorate(Toy.rounded("Y", 19, 0.6, 4.2, 1.6, 0, 4.2, 15, C.woodLight), nil, 1, true)
-	decorate(Toy.rounded("Y", 18.4, 0.6, 3.8, 1.5, 0, 1, 15, dark))
+	-- Comptoir en planches, plateau d'acier, caisse enregistreuse, et tablette tournée vers le vendeur.
+	add("Counter", Vector3.new(16, 3.2, 2.6), Vector3.new(0, 2.4, 15), C.wood)
+	decorate(Toy.rounded("Y", 18, 3.2, 3.4, 0.9, 0, 2.4, 15, C.wood), nil, 1, true)
+	decorate(Toy.rounded("Y", 19, 0.6, 4.2, 1.1, 0, 4.2, 15, C.wall), nil, 1, true)
+	decorate(Toy.rounded("Y", 18.4, 0.6, 3.8, 1, 0, 1, 15, C.woodDark))
+	for plank = 1, 6 do
+		local x = (plank - 3.5) * 2.7
+		decorate({ Toy.box(2.4, 2.5, 0.3, x, 2.6, 13.25, if plank % 2 == 0 then C.woodLight else main) })
+	end
 	decorate({
-		Toy.box(2.6, 1, 2.2, 6, 5, 15, C.ink),
-		Toy.box(2.2, 1.1, 1, 6, 5.9, 14.5, C.ink, 20),
+		Toy.box(2.6, 1, 2.2, 6, 5, 15, C.dark),
+		Toy.box(2.2, 1.1, 1, 6, 5.9, 14.5, C.dark, 20),
 		Toy.neon(Toy.box(1.7, 0.6, 0.2, 6, 6.05, 15.1, C.green, 20)),
 		Toy.cyl("Y", 1, 0.2, -6, 4.6, 14.5, C.gold),
 		Toy.cyl("Y", 1, 0.2, -5.9, 4.8, 14.6, C.goldLight),
 		Toy.cyl("Y", 1, 0.2, -4.9, 4.6, 14.9, C.gold),
-		Toy.box(1.6, 0.4, 1.4, 0, 4.7, 14.9, C.ink),
+		Toy.box(1.6, 0.4, 1.4, 0, 4.7, 14.9, C.dark),
 	})
 	decorate(
 		Toy.tablet(),
@@ -522,22 +619,36 @@ local function buildPlot(parent, index, origin)
 
 	-- Meuble bas sous les étagères : sans lui on se glisse dessous et la planche cache le personnage.
 	decorate({
-		Toy.box(35, 3.2, 3.4, 0, 2.4, 25.3, main),
-		Toy.box(35.6, 0.5, 3.8, 0, 4.2, 25.2, C.woodLight),
+		Toy.box(35, 3.2, 3.4, 0, 2.4, 25.3, C.wood),
+		Toy.box(35.6, 0.5, 3.8, 0, 4.2, 25.2, C.wall),
 	}, nil, 1, true)
+	for drawer = 1, 6 do
+		local x = (drawer - 3.5) * 5.7
+		decorate({
+			Toy.box(5.1, 2.3, 0.3, x, 2.5, 23.5, if drawer % 2 == 0 then main else C.woodLight),
+			Toy.box(1.5, 0.35, 0.4, x, 2.9, 23.3, C.dark),
+		})
+	end
 
-	-- Étagères du fond : 2 rangées de 4 places. Celle du bas se remplit en premier : elle reste visible de près.
+	-- Étagères du fond : rayonnage d'entrepôt, 2 rangées de 4 places.
+	-- Celle du bas se remplit en premier : elle reste visible de près.
+	for _, x in { -17.9, 17.9 } do
+		decorate({
+			Toy.box(0.7, 15, 0.7, x, 8, 24.3, main),
+			Toy.box(0.7, 15, 0.7, x, 8, 26.6, main),
+			Toy.box(0.4, 0.5, 5.4, x, 10.2, 25.4, steel, 62),
+		})
+	end
 	for row, y in { 7.6, 12.8 } do
 		decorate({
-			Toy.box(35, 0.5, 3, 0, y, 25.5, C.woodLight),
-			Toy.box(35.4, 1.1, 0.3, 0, y - 0.2, 23.9, C.woodDark),
-			Toy.box(0.5, 1.2, 2.4, -16, y - 0.7, 25.8, C.woodDark),
-			Toy.box(0.5, 1.2, 2.4, 16, y - 0.7, 25.8, C.woodDark),
+			Toy.box(36.4, 0.5, 3, 0, y, 25.5, C.woodLight),
+			Toy.box(36.6, 1, 0.35, 0, y - 0.2, 23.9, main),
+			Toy.box(0.6, 1.2, 2.4, 0, y - 0.7, 25.8, steelDark),
 		})
 		local perRow = Config.ShelvesPerPlot / 2
-		for column = 1, perRow do
-			local slot = (row - 1) * perRow + column
-			local x = ((perRow + 1) / 2 - column) * 8.8
+		for column_ = 1, perRow do
+			local slot = (row - 1) * perRow + column_
+			local x = ((perRow + 1) / 2 - column_) * 8.8
 			local shelf = anchor(`Shelf{slot}`, Vector3.new(1, 0.5, 1), CFrame.new(x, y, 25.3))
 			shelf:SetAttribute("Slot", slot)
 		end
@@ -546,11 +657,18 @@ local function buildPlot(parent, index, origin)
 	-- Établi unique contre le mur de gauche, avec ses outils accrochés au-dessus.
 	local bench = CFrame.new(-23.2, 0.8, 13) * CFrame.Angles(0, -math.pi / 2, 0)
 	decorate(Toy.workbench(), bench, 1, true)
-	decorate(Toy.rounded("Z", 10, 3.4, 0.3, 0.6, 0, 9.2, 2.6, C.woodLight), bench)
+	decorate(Toy.rounded("Z", 11.4, 4.4, 0.3, 0.6, 0, 9, 2.6, C.dark), bench)
+	decorate(Toy.rounded("Z", 10.6, 3.6, 0.4, 0.5, 0, 9, 2.6, C.woodLight), bench)
 	for index, step in Config.Refinements do
-		local hook = bench * CFrame.new((index - 2) * 3, 8.4, 2.1)
+		local hook = bench * CFrame.new((index - 2) * 3, 8.2, 2.1)
 		decorate(Toy.Tools[step.id](), hook, 1.1)
 	end
+	-- Servante d'atelier et bidons, de part et d'autre.
+	decorate(Toy.toolChest(main, dark), CFrame.new(-24, 0.8, 4) * CFrame.Angles(0, -math.pi / 2, 0), 1, true)
+	decorate(Toy.barrel(C.gold, C.goldDark), CFrame.new(-23.6, 0.8, 22.4), 0.9, true)
+	decorate(Toy.barrel(main, dark), CFrame.new(23.6, 0.8, 22.6), 1, true)
+	decorate(Toy.tireStack(), CFrame.new(23.4, 0.8, 17.4), 0.95, true)
+	decorate(Toy.pallets(), CFrame.new(22.6, 0.8, 8) * CFrame.Angles(0, math.rad(6), 0), 1, true)
 	-- Centre du plateau : l'objet y est posé, et la caméra s'oriente d'après lui.
 	anchor("Workbench", Vector3.new(1, 0.2, 1), bench * CFrame.new(0, 3.4, 0))
 
@@ -575,10 +693,10 @@ local function buildPlot(parent, index, origin)
 		pedestal:SetAttribute("Slot", slot)
 		pedestal.Transparency = 1
 		decorate({
-			Toy.cyl("Y", 5, 0.5, x, 1, z, C.goldDark),
-			Toy.cyl("Y", 4.2, 1.9, x, 2, z, C.white),
-			Toy.cyl("Y", 4.8, 0.5, x, 3, z, C.gold),
-			Toy.cyl("Y", 4, 0.1, x, 3.3, z, C.goldLight),
+			Toy.cyl("Y", 5, 0.5, x, 1, z, dark),
+			Toy.cyl("Y", 4, 1.9, x, 2, z, C.wall),
+			Toy.cyl("Y", 4.7, 0.6, x, 3.1, z, main),
+			Toy.cyl("Y", 3.8, 0.1, x, 3.42, z, C.goldLight),
 		}, nil, 1, true)
 	end
 
@@ -670,14 +788,14 @@ local function buildZone(parent, zoneId, zone)
 	local center, size = zone.center, zone.size
 	local halfX, halfZ = size.X / 2, size.Y / 2
 	local origin = CFrame.new(center)
-	local brick, brickDark = Color3.fromRGB(124, 132, 214), Color3.fromRGB(88, 90, 176)
+	local brick, brickDark = C.stone:Lerp(C.orange, 0.35), C.stoneDark:Lerp(C.orangeDark, 0.4)
 
 	addPart(
 		model,
 		"Floor",
 		Vector3.new(size.X, 0.4, size.Y),
 		CFrame.new(center + Vector3.new(0, 0.2, 0)),
-		Color3.fromRGB(186, 190, 224)
+		C.stone
 	)
 	local columns, rows = 11, 9
 	for column = 0, columns - 1 do
@@ -693,7 +811,7 @@ local function buildZone(parent, zoneId, zone)
 							0.37,
 							-halfZ + (row + 0.5) * size.Y / rows
 						),
-					Color3.fromRGB(170, 174, 214)
+					C.stone:Lerp(C.stoneDark, 0.18)
 				)
 				tile.CastShadow = false
 			end

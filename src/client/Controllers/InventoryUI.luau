@@ -52,24 +52,28 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		)
 	end)
 
-	local right = Ui.frame(window.well, "Detail", UDim2.new(0, 256, 1, -16), C.blueDark)
+	local right = Ui.frame(window.well, "Detail", UDim2.new(0, 256, 1, -16), C.panel)
 	right.AnchorPoint = Vector2.new(1, 0)
 	right.Position = UDim2.new(1, -8, 0, 8)
-	Ui.corner(right, 16)
-	local iconHolder = Ui.frame(right, "Icon", UDim2.fromOffset(120, 120), C.blueLight)
+	Ui.corner(right, 18)
+	Ui.outline(right, 4)
+	local iconHolder = Ui.frame(right, "Icon", UDim2.fromOffset(136, 112), C.blueLight)
 	iconHolder.AnchorPoint = Vector2.new(0.5, 0)
-	iconHolder.Position = UDim2.new(0.5, 0, 0, 10)
-	Ui.corner(iconHolder, 20)
+	iconHolder.Position = UDim2.new(0.5, 0, 0, 14)
+	Ui.corner(iconHolder, 18)
 	local function line(y: number, height: number, size: number, color: Color3): TextLabel
-		local label = Ui.text(right, "", size, color, 2.5)
+		local label = Ui.text(right, "", size, color, 0)
 		label.Position = UDim2.fromOffset(8, y)
 		label.Size = UDim2.new(1, -16, 0, height)
 		return label
 	end
-	local name = line(134, 30, 24, C.white)
-	local state = line(164, 22, 17, C.white)
-	local value = line(188, 28, 22, C.goldLight)
-	local boost = line(218, 44, 17, C.blueLight)
+	local name = line(130, 30, 25, C.ink)
+	local rarityPill, setRarity = Ui.pill(right, 112)
+	rarityPill.Position = UDim2.fromOffset(12, 164)
+	local levelPill, setLevel = Ui.pill(right, 112)
+	levelPill.Position = UDim2.fromOffset(132, 164)
+	local value = line(198, 28, 23, C.goldDark)
+	local boost = line(226, 42, 18, C.blueDark)
 
 	local equip = Ui.button(right, "", UDim2.new(1, -28, 0, 52), { C.green, C.greenDark }, 22, function()
 		local item = selected and Inventory.get(selected)
@@ -95,10 +99,12 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		end
 		local def = Items[item.id]
 		local rarity = Config.Rarities[def.rarity]
+		iconHolder.BackgroundColor3 = rarity.color:Lerp(C.white, 0.35)
 		Ui.icon(iconHolder, Toy.item(item.id, item.level), UDim2.fromScale(1, 1))
 		name.Text = def.name
-		state.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
-		state.TextColor3 = rarity.color:Lerp(C.white, 0.35)
+		local level = Style.Levels[item.level + 1]
+		setRarity(rarity.name, rarity.color)
+		setLevel(level.name, level.color)
 		value.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
 		local effect = Config.Effects[def.effect]
 		boost.Text = if item.listing
