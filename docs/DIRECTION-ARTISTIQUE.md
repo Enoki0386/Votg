@@ -19,7 +19,7 @@
 ## Thèmes
 - Style général commun, plus un thème par île. L'auction house de chaque île suit le thème de l'île.
 - Île 1, « garage abandonné » : hangar ou chantier. Tôle ondulée, poutres d'acier apparentes, bois de palette, bandes de danger, cônes, bidons, pneus. La forêt reprend le dessus : lierre, mousse, arbre qui crève le toit. Une touche de rêve : lanternes en étoile.
-- Aucun panneau de texte dans le décor, sauf le nom des boutiques et de l'auction house. Un seul compte à rebours, au-dessus de l'auction house. Pas de nuages : un ciel du marketplace viendra.
+- Aucun panneau de texte dans le décor, sauf le nom des boutiques et de l'auction house. Un seul compte à rebours, au-dessus de l'auction house. Pas de nuages en blocs : le ciel est un skybox gratuit aux nuages plats (`Lighting.Sky` dans `default.project.json`).
 
 ## Interface (`Ui.luau`, `Window.luau`)
 - Police unique : Fredoka One. Blanche à gros contour sur une couleur, `ink` sans contour sur fond crème.
