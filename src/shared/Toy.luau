@@ -326,6 +326,66 @@ end
 Toy.triangle = triangle
 
 -- Logo : un croissant de lune pastel, une étoile en son centre, posés sur de petits nuages.
+-- Bac de traversée, proue vers -Z, pont à y = 0 (la coque descend sous l'eau).
+function Toy.ferry(): { Piece }
+	local hull, trim = C.teal, C.tealDark
+	local pieces: { Piece } = {
+		box(11, 2.4, 26, 0, -3.4, 2, trim),
+		box(13, 1.8, 28, 0, -1.4, 2, hull),
+		box(13.6, 0.5, 28.4, 0, -0.5, 2, C.white),
+		box(12.4, 0.4, 27.4, 0, -0.1, 2, C.woodLight),
+	}
+	-- Proue en pointe : deux pans coupés par étage, posés à plat.
+	local function bow(width: number, height: number, length: number, y: number, color: Color3)
+		for _, side in { -1, 1 } do
+			table.insert(pieces, {
+				kind = "Wedge" :: Kind,
+				size = Vector3.new(height, width / 2, length),
+				cframe = place(side * width / 4, y, -12 - length / 2, 0, 0, -side * 90),
+				color = color,
+			})
+		end
+	end
+	bow(11, 2.4, 6, -3.4, trim)
+	bow(13, 1.8, 7.5, -1.4, hull)
+	bow(13.6, 0.5, 8, -0.5, C.white)
+	bow(12.4, 0.4, 7.2, -0.1, C.woodLight)
+	-- Garde-corps, sauf à la passerelle (côté -X, au milieu).
+	for _, side in { -1, 1 } do
+		for z = -10, 16, 4 do
+			if side == 1 or math.abs(z - 2) > 3 then
+				table.insert(pieces, box(0.4, 2, 0.4, side * 6.2, 1, z, C.white))
+			end
+		end
+		if side == 1 then
+			table.insert(pieces, box(0.5, 0.35, 26.6, 6.2, 2.1, 3, C.woodDark))
+		else
+			table.insert(pieces, box(0.5, 0.35, 8.6, -6.2, 2.1, -6, C.woodDark))
+			table.insert(pieces, box(0.5, 0.35, 10.6, -6.2, 2.1, 11, C.woodDark))
+		end
+		-- Bouées.
+		for _, z in { -7, 11 } do
+			table.insert(pieces, cyl("X", 2.4, 0.6, side * 6.75, -0.2, z, C.red))
+			table.insert(pieces, cyl("X", 1.1, 0.7, side * 6.75, -0.2, z, C.white))
+		end
+	end
+	return join(pieces, {
+		-- Cabine à l'arrière.
+		box(8.4, 5, 6, 0, 2.5, 12, C.wall),
+		box(9.4, 0.7, 7.2, 0, 5.3, 12, C.purple),
+		box(7, 0.8, 5, 0, 6, 12, C.purpleDark),
+		neon(box(5.6, 1.8, 0.2, 0, 3.2, 8.9, C.goldLight)),
+		box(0.3, 1.8, 0.3, 0, 3.2, 8.8, C.dark),
+		-- Mât, vergue et voile frappée d'une étoile.
+		box(0.8, 17, 0.8, 0, 8.5, -3, C.woodDark),
+		box(10, 0.5, 0.5, 0, 15.4, -3, C.woodDark),
+		box(8.6, 8.6, 0.3, 0, 10.8, -3.6, C.white),
+		box(8.6, 1.4, 0.4, 0, 14.3, -3.6, C.pink),
+		box(8.6, 1.4, 0.4, 0, 7.3, -3.6, C.blue),
+		box(2.6, 1, 0.2, 1.5, 17, -3, C.pink),
+	}, star(2.3, 0.4, 0, 10.8, -3.9, C.gold), star(0.8, 0.8, 0, 17.8, -3, C.goldLight))
+end
+
 function Toy.emblem(): { Piece }
 	local pieces: { Piece } = {}
 	local outer, inner, gap = 2.7, 2.05, 1

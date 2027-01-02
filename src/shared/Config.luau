@@ -66,6 +66,9 @@ Config.AuctionSeconds = 120
 Config.AuctionExtendSeconds = 15 -- une offre tardive laisse au moins ce temps aux autres
 Config.AuctionMinRaise = 0.05
 
+-- Traversée vers l'île 2. Prix calé sur environ 1 h 10 de jeu actif (scripts/sim-ferry.py).
+Config.Ferry = { island = "Island 2", price = 32500 }
+
 -- Auction house : 3 conteneurs au contenu caché, misés depuis un écran unique.
 Config.ContainerCount = 3
 Config.ContainerPeriod = 15 * 60
