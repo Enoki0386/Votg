@@ -10,7 +10,7 @@ export type RemoteName =
 	| "ShopVisit" -- serveur -> client : Types.Visit (à tous pour un achat, au vendeur pour un avis)
 	| "OfflineSales" -- serveur -> client : nombre d'objets, pièces gagnées
 	| "Discovered" -- serveur -> client : { string } (objets obtenus pour la première fois)
-	| "EquipItem" -- client -> serveur : uid, équiper ou non, pilier voulu (facultatif)
+	| "EquipItem" -- client -> serveur : uid, équiper ou non
 	| "UnlockStep" -- client -> serveur
 	| "SetSetting" -- client -> serveur : nom, valeur
 	| "BidContainer" -- client -> serveur : numéro, offre

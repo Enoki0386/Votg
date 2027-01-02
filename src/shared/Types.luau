@@ -44,7 +44,8 @@ export type CrateKind = {
 
 export type Lot = {
 	name: string,
-	price: number,
+	price: number?, -- en pièces du jeu
+	products: { number }?, -- ou en Robux : un produit développeur par quantité de Config.LotAmounts
 	featured: string, -- objet vedette, toujours possible dans ce lot
 	rarityWeights: { [RarityId]: number },
 }
@@ -77,6 +78,7 @@ export type OwnedItem = {
 	id: string,
 	level: number, -- 0 = sale, puis une étape d'affinage par niveau
 	listing: Listing?,
+	paid: boolean?, -- vient d'un achat en Robux : échange entre joueurs soumis à PolicyService
 	equipped: number?, -- numéro de l'emplacement occupé, de 1 à Config.EquipSlots
 }
 
@@ -124,6 +126,7 @@ export type PlayerSave = {
 	unlockedSteps: number, -- étapes d'affinage débloquées
 	benchGrade: number, -- grade de l'établi (Config.BenchGrades)
 	likes: number, -- « likes » reçus par la boutique
+	receipts: { string }, -- derniers achats en Robux déjà livrés
 	settings: Settings,
 }
 

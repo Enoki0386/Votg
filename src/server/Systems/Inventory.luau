@@ -39,7 +39,7 @@ function Inventory.give(player: Player, data: Types.PlayerSave, items: { Types.O
 	for _, item in items do
 		local uid = tostring(data.nextItemUid)
 		data.nextItemUid += 1
-		data.inventory[uid] = { id = item.id, level = item.level }
+		data.inventory[uid] = { id = item.id, level = item.level, paid = item.paid }
 		if not data.discovered[item.id] then
 			data.discovered[item.id] = true
 			table.insert(discovered, item.id)

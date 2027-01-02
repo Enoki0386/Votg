@@ -68,6 +68,24 @@ function Loot.rollItem(
 	end)
 end
 
+-- Tous les objets possibles avec ces poids, groupés par rareté, et la chance de chacun (entre 0 et 1).
+export type Outcome = { rarity: Types.RarityId, itemIds: { string }, chance: number }
+function Loot.outcomes(zoneId: string, rarityWeights: { [Types.RarityId]: number }): { Outcome }
+	local total = 0
+	local list: { Outcome } = {}
+	for _, group in itemsByRarity(zoneId) do
+		local rarity = Items[group[1]].rarity
+		total += rarityWeights[rarity]
+		if rarityWeights[rarity] > 0 then
+			table.insert(list, { rarity = rarity, itemIds = group, chance = rarityWeights[rarity] / #group })
+		end
+	end
+	for _, outcome in list do
+		outcome.chance /= total
+	end
+	return list
+end
+
 -- Sorte de la prochaine caisse, parmi celles qui n'ont pas atteint leur maximum.
 function Loot.rollCrateKind(counts: { [string]: number }, random: () -> number): string
 	local kindIds: { string } = {}

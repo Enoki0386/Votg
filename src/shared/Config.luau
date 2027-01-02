@@ -78,7 +78,7 @@ local containerTiers: { Types.ContainerTier } = {
 	{
 		name = "Rusty Container",
 		weight = 55,
-		startPrice = 40,
+		startPrice = 90,
 		minItems = 3,
 		maxItems = 4,
 		rarityWeights = { Common = 50, Uncommon = 35, Rare = 13, Epic = 2, Legendary = 0 },
@@ -86,23 +86,23 @@ local containerTiers: { Types.ContainerTier } = {
 	{
 		name = "Steel Container",
 		weight = 33,
-		startPrice = 200,
+		startPrice = 320,
 		minItems = 4,
 		maxItems = 5,
-		rarityWeights = { Common = 20, Uncommon = 38, Rare = 30, Epic = 11, Legendary = 1 },
+		rarityWeights = { Common = 20, Uncommon = 42, Rare = 29, Epic = 8.5, Legendary = 0.5 },
 	},
 	{
 		name = "Golden Container",
 		weight = 12,
-		startPrice = 900,
+		startPrice = 1000,
 		minItems = 5,
 		maxItems = 6,
-		rarityWeights = { Common = 0, Uncommon = 25, Rare = 43, Epic = 26, Legendary = 6 },
+		rarityWeights = { Common = 0, Uncommon = 32, Rare = 46, Epic = 19, Legendary = 3 },
 	},
 }
 Config.ContainerTiers = containerTiers
 -- Lots de l'auction house : achat immédiat, autant de fois qu'on veut, un objet par lot.
--- Payés avec les pièces du jeu seulement, jamais avec des Robux. Les chances sont affichées.
+-- Les deux premiers se paient en pièces du jeu, la Royal Box en Robux. Toutes les chances sont affichées.
 Config.LotAmounts = { 1, 10 }
 local lots: { Types.Lot } = {
 	{
@@ -118,8 +118,9 @@ local lots: { Types.Lot } = {
 		rarityWeights = { Common = 20, Uncommon = 40, Rare = 28, Epic = 10, Legendary = 2 },
 	},
 	{
-		name = "Royal Lot",
-		price = 850,
+		name = "Royal Box",
+		-- Produits développeur à créer sur create.roblox.com : boîte ×1, puis ×10. 0 = pas encore en vente.
+		products = { 0, 0 },
 		featured = "gold_engine",
 		rarityWeights = { Common = 0, Uncommon = 35, Rare = 40, Epic = 20, Legendary = 5 },
 	},
@@ -127,7 +128,7 @@ local lots: { Types.Lot } = {
 Config.Lots = lots
 -- Enchérisseurs PNJ : chacun s'arrête à une part tirée au hasard de la vraie valeur du contenu.
 Config.Rivals = { "Rex", "Mittens", "Cocoa", "Biscuit", "Pepper" }
-Config.RivalLimit = { min = 0.45, max = 1.05 }
+Config.RivalLimit = { min = 0.75, max = 1.15 }
 Config.RivalDelay = { min = 3, max = 8 }
 
 -- Objets équipés. Le bonus est plus fort si l'objet est rare et affiné.

@@ -231,6 +231,13 @@ local function startVisit(gui: ScreenGui): Window.Window
 					forSale += 1
 				end
 			end
+			local bids = 0
+			for slot = 1, Config.PedestalsPerPlot do
+				local pedestal = plot:FindFirstChild(`Pedestal{slot}`)
+				if pedestal and pedestal:GetAttribute("Uid") then
+					bids += 1
+				end
+			end
 			local likes = plot:GetAttribute("Likes")
 			local likeCount = if typeof(likes) == "number" then likes else 0
 			local row = Ui.frame(scroll, "Shop", UDim2.fromScale(1, 1), C.blue)
@@ -241,7 +248,13 @@ local function startVisit(gui: ScreenGui): Window.Window
 			name.Position = UDim2.fromOffset(18, 6)
 			name.Size = UDim2.new(1, -200, 0, 32)
 			name.TextXAlignment = Enum.TextXAlignment.Left
-			local about = Ui.text(row, `{likeCount} likes - {forSale} items for sale`, 18, C.goldLight, 2.5)
+			local about = Ui.text(
+				row,
+				`Likes: {likeCount}   For sale: {forSale}   Auctions: {bids}`,
+				18,
+				C.goldLight,
+				2.5
+			)
 			about.Position = UDim2.fromOffset(18, 38)
 			about.Size = UDim2.new(1, -200, 0, 26)
 			about.TextXAlignment = Enum.TextXAlignment.Left

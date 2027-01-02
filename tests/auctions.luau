@@ -71,7 +71,13 @@ local services = {
 	},
 }
 
-local modules = { Net = Net, PlayerData = PlayerData, Plots = Plots }
+local tradeAllowed = {}
+local Policy = {
+	canTradePaid = function(player)
+		return tradeAllowed[player] == true
+	end,
+}
+local modules = { Net = Net, PlayerData = PlayerData, Plots = Plots, Policy = Policy }
 local function load(name)
 	if modules[name] then
 		return modules[name]
@@ -180,6 +186,24 @@ uid = list(a, "shelf", 60)
 call("BuyItem", b, 1, uid, 60)
 check(count(b) == 1 and count(a) == 1, "achat sans assez de pièces")
 saves[a].inventory[uid] = nil
+
+-- Objet venu d'un achat en Robux : échange seulement si Roblox l'autorise aux deux joueurs.
+uid = list(a, "shelf", 10)
+saves[a].inventory[uid].paid = true
+call("BuyItem", b, 1, uid, 10)
+tradeAllowed[b] = true
+call("BuyItem", b, 1, uid, 10)
+check(count(a) == 1 and saves[b].coins == 40, "objet payé en Robux échangé sans autorisation")
+tradeAllowed[a] = true
+call("BuyItem", b, 1, uid, 10)
+check(count(a) == 0 and saves[b].coins == 30 and saves[a].coins == 70, "échange autorisé refusé")
+local kept = false
+for _, item in saves[b].inventory do
+	kept = kept or item.paid == true
+end
+check(kept, "origine de l'objet perdue pendant l'échange")
+saves[a].coins, saves[b].coins = 60, 40
+saves[b].inventory = { ["1"] = { id = "radio", level = 1 } }
 
 -- Enchère : surenchère, pièces réservées puis rendues, prolongation, gagnant.
 local listing

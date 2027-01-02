@@ -11,6 +11,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Types = require(ReplicatedStorage.Shared.Types)
 
+local MAX_RECEIPTS = 100
+
 type PlayerCallback = (player: Player, data: Types.PlayerSave) -> ()
 
 local TEMPLATE: Types.PlayerSave = {
@@ -25,6 +27,7 @@ local TEMPLATE: Types.PlayerSave = {
 	unlockedSteps = 1,
 	benchGrade = 1,
 	likes = 0,
+	receipts = {},
 	settings = { pets = true, guide = true, shadows = true },
 }
 
@@ -93,6 +96,45 @@ function PlayerData.saveNow(player: Player)
 	if profile and profile:IsActive() then
 		profile:Save()
 	end
+end
+
+-- Livre un achat en Robux une seule fois, et renvoie true quand il est bien sauvegardé.
+-- Tant que ce n'est pas le cas, Roblox représente le reçu : l'identifiant évite de livrer deux fois.
+function PlayerData.grantOnce(
+	player: Player,
+	purchaseId: string,
+	grant: (data: Types.PlayerSave) -> ()
+): boolean
+	while player.Parent == Players and not profiles[player] do
+		task.wait(0.5)
+	end
+	local profile = profiles[player]
+	if not profile or not profile:IsActive() then
+		return false
+	end
+	local data: Types.PlayerSave = profile.Data
+	if not table.find(data.receipts, purchaseId) then
+		table.insert(data.receipts, purchaseId)
+		if #data.receipts > MAX_RECEIPTS then
+			table.remove(data.receipts, 1)
+		end
+		grant(data)
+	end
+	while profile:IsActive() do
+		local last = profile.LastSavedData
+		if last.receipts and table.find(last.receipts, purchaseId) then
+			return true
+		end
+		profile:Save()
+		if profile.LastSavedData == last then
+			profile.OnAfterSave:Wait()
+		end
+		if profile.LastSavedData.receipts and table.find(profile.LastSavedData.receipts, purchaseId) then
+			return true
+		end
+		task.wait(10)
+	end
+	return false
 end
 
 function PlayerData.onLoaded(callback: PlayerCallback)

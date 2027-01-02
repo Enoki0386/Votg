@@ -100,8 +100,18 @@ for _, lot in Config.Lots do
 	for _ = 1, 20000 do
 		worth += Pricing.value(Loot.rollItem("garage", lot.rarityWeights, random), 0) / 20000
 	end
-	print(`{lot.name}: prix {lot.price}, valeur moyenne {math.round(worth)}`)
-	check(lot.price > worth * 1.2, `{lot.name} : trop rentable`)
+	print(`{lot.name}: prix {lot.price or "Robux"}, valeur moyenne {math.round(worth)}`)
+	check((lot.price ~= nil) ~= (lot.products ~= nil), `{lot.name} : un seul moyen de paiement`)
+	if lot.price then
+		check(lot.price > worth * 1.2, `{lot.name} : trop rentable`)
+	else
+		check(#lot.products == #Config.LotAmounts, `{lot.name} : un produit par quantité`)
+	end
+	local sum = 0
+	for _, outcome in Loot.outcomes("garage", lot.rarityWeights) do
+		sum += outcome.chance * #outcome.itemIds
+	end
+	check(math.abs(sum - 1) < 1e-9, `{lot.name} : les chances affichées ne font pas 100 %`)
 	check(lot.rarityWeights[Items[lot.featured].rarity] > 0, `{lot.name} : vedette impossible`)
 end
 
@@ -124,6 +134,7 @@ for _, tier in Config.ContainerTiers do
 		end
 	end
 	print(`{tier.name}: départ {tier.startPrice}, valeur moyenne {math.round(worth)}`)
+	check(tier.startPrice > worth * 0.3, `{tier.name} : prix de départ trop bas`)
 	check(tier.startPrice < worth * 0.6, `{tier.name} : prix de départ trop haut`)
 end
 

@@ -15,6 +15,7 @@ local Bids = require(script.Parent.Bids)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
 local Plots = require(script.Parent.Plots)
+local Policy = require(script.Parent.Policy)
 local RateLimit = require(script.Parent.RateLimit)
 local Wallet = require(script.Parent.Wallet)
 
@@ -140,6 +141,10 @@ local function findOffer(
 	end
 	local item = sellerData.inventory[uid]
 	if not item or not item.listing or item.listing.kind ~= kind or not Plots.isAt(buyer, plot) then
+		return nil, nil, nil, nil
+	end
+	if item.paid and not (Policy.canTradePaid(seller) and Policy.canTradePaid(buyer)) then
+		notify(buyer, "This Royal Box item can't be traded between players.")
 		return nil, nil, nil, nil
 	end
 	if not Inventory.hasRoom(buyerData, 1) then

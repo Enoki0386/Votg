@@ -2,19 +2,21 @@
 -- Auction house en plein écran, comme un théâtre : à gauche les bannières, au centre la scène.
 -- Trois ventes en direct (conteneurs aux enchères) et trois lots à acheter autant qu'on veut.
 -- Ici on ne fait qu'afficher et demander : prix, offres et tirages sont décidés par le serveur.
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
-local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
 local ItemCard = require(script.Parent.Parent.ItemCard)
 local ShopPrompts = require(script.Parent.Parent.ShopPrompts)
@@ -30,7 +32,8 @@ local BIG_BID = 1.5
 local DROP = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local VELVET, VELVET_DARK = Color3.fromRGB(190, 36, 62), Color3.fromRGB(148, 22, 50)
 local LOT_COLORS = { { C.teal, C.tealDark }, { C.blue, C.blueDark }, { C.orange, C.orangeDark } }
-local RARITY_ORDER: { Types.RarityId } = { "Common", "Uncommon", "Rare", "Epic", "Legendary" }
+local ZONE = "garage"
+local ROBUX = utf8.char(0xE002)
 
 local AuctionUI = {}
 
@@ -266,6 +269,9 @@ function AuctionUI.start()
 
 	local showing = 0
 	local function showResults(itemIds: { string }, discovered: { string })
+		if not gui.Enabled then
+			return
+		end
 		showing += 1
 		local mine = showing
 		Ui.clear(board)
@@ -368,6 +374,7 @@ function AuctionUI.start()
 			)
 		end
 		info.Text = table.concat(lines, "\n\n")
+		info.TextSize = 23
 		info.Position = UDim2.fromOffset(if opened then 200 else 384, 76)
 		info.Size = UDim2.fromOffset(356, if opened then 160 else 300)
 
@@ -379,6 +386,29 @@ function AuctionUI.start()
 		custom.set("Bid", open and coins >= low)
 	end
 
+	-- Prix en Robux, demandé une fois à Roblox : il peut varier selon le joueur.
+	local robuxPrices: { [number]: number } = {}
+	local asked: { [number]: boolean } = {}
+	local function robuxPrice(productId: number): number?
+		if not asked[productId] then
+			asked[productId] = true
+			task.spawn(function()
+				local ok, product = pcall(function()
+					return MarketplaceService:GetProductInfoAsync(productId, Enum.InfoType.Product)
+				end)
+				local price: unknown = if ok then (product :: any).PriceInRobux else nil
+				if typeof(price) == "number" then
+					robuxPrices[productId] = price
+					render(true)
+				else
+					task.wait(5)
+					asked[productId] = nil
+				end
+			end)
+		end
+		return robuxPrices[productId]
+	end
+
 	local function renderLot()
 		local lot = Config.Lots[selected.index]
 		local colors = LOT_COLORS[selected.index]
@@ -388,27 +418,45 @@ function AuctionUI.start()
 		name.Text = lot.name
 		caption.Text = `{Items[lot.featured].name} can be inside!`
 		setArt(`lot:{selected.index}`, Toy.item(lot.featured, 2), false, C.goldLight)
-		local total = 0
-		for _, weight in lot.rarityWeights do
-			total += weight
-		end
-		local lines = { "1 item per lot. Chances:" }
-		for _, rarityId in RARITY_ORDER do
-			local weight = lot.rarityWeights[rarityId]
-			if weight > 0 then
-				local hex = Config.Rarities[rarityId].color:Lerp(C.white, 0.35):ToHex()
-				table.insert(
-					lines,
-					`<font color="#{hex}">{rarityId}: {Format.percent(weight / total)}</font>`
-				)
+		-- Roblox impose d'afficher chaque objet possible avec sa chance exacte.
+		local lines = { "1 random item. Chance of each (rounded):" }
+		for _, outcome in Loot.outcomes(ZONE, lot.rarityWeights) do
+			local hex = Config.Rarities[outcome.rarity].color:Lerp(C.white, 0.35):ToHex()
+			local names: { string } = {}
+			for _, itemId in outcome.itemIds do
+				table.insert(names, Items[itemId].name)
 			end
+			table.insert(
+				lines,
+				`<font color="#{hex}">{string.format("%.2f", outcome.chance * 100)}%{if #names > 1
+					then " each"
+					else ""}</font>  {table.concat(names, ", ")}`
+			)
 		end
 		info.Text = table.concat(lines, "\n")
+		info.TextSize = 18
 		info.Position = UDim2.fromOffset(384, 76)
 		info.Size = UDim2.fromOffset(356, 300)
 		for index, amount in Config.LotAmounts do
-			local price = lot.price * amount
-			buyButtons[index].set(`Open {amount}: {Format.coins(price)}`, Inventory.coins() >= price)
+			if lot.products then
+				local allowed = Players.LocalPlayer:GetAttribute("PaidRandom") == true
+				local productId = lot.products[index]
+				if not allowed then
+					buyButtons[index].set("Not available here", false)
+				elseif productId > 0 then
+					local robux = robuxPrice(productId)
+					buyButtons[index].set(`Open {amount}: {ROBUX}{robux or "..."}`, robux ~= nil)
+				else
+					local studio = RunService:IsStudio()
+					buyButtons[index].set(
+						if studio then `Open {amount}: Studio test` else "Coming soon!",
+						studio
+					)
+				end
+			else
+				local price = (lot.price or 0) * amount
+				buyButtons[index].set(`Open {amount}: {Format.coins(price)}`, Inventory.coins() >= price)
+			end
 		end
 	end
 
@@ -441,11 +489,13 @@ function AuctionUI.start()
 	prompt.MaxActivationDistance = 16
 	prompt.Enabled = true
 	Net.get("LotOpened").OnClientEvent:Connect(showResults)
-	Players.LocalPlayer:GetAttributeChangedSignal("Coins"):Connect(function()
-		if gui.Enabled then
-			render(true)
-		end
-	end)
+	for _, attribute in { "Coins", "PaidRandom" } do
+		Players.LocalPlayer:GetAttributeChangedSignal(attribute):Connect(function()
+			if gui.Enabled then
+				render(true)
+			end
+		end)
+	end
 	task.spawn(function()
 		while true do
 			task.wait(0.25)

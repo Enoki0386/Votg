@@ -15,10 +15,10 @@
 - Nettoyage 3D : leçon la première fois, grade d'établi (Common au départ, puis une rareté de plus par grade).
 - Tablette : vente, prix ±10 % symétrique, avis par objet. Un client n'entre que pour acheter.
 - Les 4 piliers servent aux enchères entre joueurs. Les étagères du fond portent les ventes à prix fixe, pour les clients PNJ et les joueurs. Le visiteur enchérit devant un pilier (« Bid ») ou ouvre « Browse shop » au comptoir ; il peut liker la boutique. Menu « Visit Shops ».
-- Auction house : théâtre blanc, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ et 3 lots mystère (×1, ×10, chances affichées).
+- Auction house : théâtre blanc, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ, 2 lots mystère en pièces et la Royal Box en Robux (×1, ×10, chance de chaque objet affichée).
 - Avatars géants réduits (`Config.MaxCharacterHeight`), murs des boutiques rehaussés.
 
-Essayé en solo dans Studio. **Pas essayé** : mobile, plusieurs joueurs (coffre partagé, likes, achats entre joueurs), sauvegarde en ligne, passage d'une vraie sauvegarde v5 à la v6, ventes hors ligne, avatar géant.
+Essayé dans Studio en solo et à 2 joueurs (mode « Serveur & Clients » : visite, like, enchère sur pilier). **Pas essayé** : mobile, coffre partagé, vrai paiement en Robux, sauvegarde en ligne, passage d'une vraie sauvegarde v5 à la v6, ventes hors ligne, avatar géant.
 
 ## Essayer
 Ouvrir `VOTG.rbxl` dans Roblox Studio puis F5. Se générer soi-même : `scripts/check.sh` (Linux), sortie `build/VOTG.rbxl`.
@@ -43,9 +43,16 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 
 ## Maison des enchères et objets équipés
 - Conteneurs : `Config.Container*`, `src/server/Systems/Containers.luau`. L'état affiché passe par les attributs de `Container1` à `Container3` ; le contenu caché reste sur le serveur, sauf l'indice, jusqu'à la vente.
-- Lots mystère : `Config.Lots`, `src/server/Systems/Lots.luau`. Payés en pièces du jeu seulement, et jamais rentables en moyenne à la revente (vérifié par les tests).
+- Lots mystère : `Config.Lots`, `src/server/Systems/Lots.luau`. Les lots en pièces ne sont jamais rentables en moyenne à la revente (vérifié par les tests).
+- Équilibrage (2027-01-02) : les rivaux PNJ montent entre 75 et 115 % de la vraie valeur (`Config.RivalLimit`) : on gagne surtout en nettoyant ce qu'on a acheté.
 - L'argent d'une offre est réservé, jamais débité avant la fin (`Wallet.reserve`).
 - `equipped` est un numéro d'emplacement de 1 à 4 (sauvegarde version 4) ; un objet équipé ne peut pas être mis en vente.
+
+## Royal Box (Robux)
+- Décision du propriétaire (2027-01-02), qui remplace « pas de chance vendue contre des Robux » pour cette boîte. Les pièces du jeu ne se vendent toujours pas.
+- **À faire par le propriétaire** : créer 2 produits développeur (×1 et ×10) sur create.roblox.com, puis mettre leurs numéros dans `products` du lot « Royal Box » (`Config.Lots`). Tant qu'ils valent 0 : « Coming soon! » en ligne, essai gratuit dans Studio.
+- Règles Roblox appliquées (`Policy.luau`) : chances affichées, vente bloquée si `ArePaidRandomItemsRestricted`, objets marqués `paid` échangés entre joueurs seulement si `IsPaidItemTradingAllowed` pour les deux. https://create.roblox.com/docs/production/monetization/paid-random-items
+- Livraison : `PlayerData.grantOnce`, une seule fois par reçu, confirmée à Roblox après sauvegarde.
 
 ## Retours du propriétaire, à faire plus tard (pas maintenant)
 Meilleurs moyens de nettoyage à acheter petit à petit (eau, puis produits...), au-delà de wash, polish et restore.
