@@ -8,7 +8,7 @@
       "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "vendor/ProfileStore" } }
     },
     "StarterPlayer": {
-      "$properties": { "CharacterWalkSpeed": 24 },
+      "$properties": { "CharacterWalkSpeed": 24, "GameSettingsAvatar": "R15" },
       "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
     },
     "Workspace": {

@@ -151,7 +151,7 @@ function Hud.start(): ScreenGui
 			showMessage("Step on a green pad to claim a shop first!")
 		end
 	end)
-	addButton("Plaza", Toy.plazaIcon(), { C.green, C.greenDark }, 2, Teleport.toSpawn)
+	addButton("Plaza", Toy.emblem(), { C.green, C.greenDark }, 2, Teleport.toSpawn)
 	addButton("Auction", Toy.gavel(), { C.purple, C.purpleDark }, 3, Teleport.toAuction)
 
 	Net.get("Notify").OnClientEvent:Connect(showMessage)

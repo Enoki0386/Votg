@@ -299,8 +299,9 @@ function Ui.icon(
 	view.Name = "Icon"
 	view.Size = size
 	view.BackgroundTransparency = 1
-	view.Ambient = Color3.fromRGB(205, 204, 222)
-	view.LightColor = Color3.fromRGB(235, 230, 215)
+	-- Couleurs presque à plat : pas d'ombre sur les icônes.
+	view.Ambient = Color3.fromRGB(240, 240, 244)
+	view.LightColor = Color3.fromRGB(24, 24, 20)
 	view.LightDirection = Vector3.new(0.5, -1, 0.9)
 
 	local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
@@ -324,7 +325,7 @@ function Ui.icon(
 	local distance = radius / math.tan(math.rad(10)) + (high.Z - low.Z) / 2
 	local function orbit(angle: number, zoom: number?)
 		local offset = CFrame.Angles(0, angle, 0)
-			* (Vector3.new(0.45, 0.32, -1).Unit * (distance / (zoom or 1)))
+			* (Vector3.new(0.22, 0.14, -1).Unit * (distance / (zoom or 1)))
 		camera.CFrame = CFrame.lookAt(center + offset, center)
 	end
 	orbit(0)

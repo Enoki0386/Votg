@@ -10,6 +10,7 @@ local Format = require(ReplicatedStorage.Shared.Format)
 local Loot = require(ReplicatedStorage.Shared.Loot)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
+local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Bids = require(script.Parent.Bids)
 local Inventory = require(script.Parent.Inventory)
@@ -190,15 +191,22 @@ local function clockText(seconds: number): string
 	return string.format("%d:%02d", left // 60, left % 60)
 end
 
+-- Tableau géant au-dessus du toit : toujours un vrai compte à rebours. En rouge, le temps qu'il reste pour enchérir.
 local function updateScreen()
-	local live = false
+	local closesAt = 0
 	for _, container in containers do
-		live = live or container.phase == "live"
+		if container.phase == "live" then
+			closesAt = math.max(closesAt, container.endsAt)
+		end
 	end
-	screen.Text = if live
-		then "BID NOW!"
-		elseif startsAt > now() then `NEXT AUCTION  {clockText(startsAt - now())}`
-		else "OPENING..."
+	if closesAt > 0 then
+		screen.Text = `LIVE {clockText(closesAt - now())}`
+		screen.TextColor3 = Style.Color.red
+	else
+		local nextAt = if startsAt > now() then startsAt else startsAt + Config.ContainerPeriod
+		screen.Text = clockText(nextAt - now())
+		screen.TextColor3 = Style.Color.goldLight
+	end
 end
 
 local function waitUntil(time: number)

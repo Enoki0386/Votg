@@ -2,7 +2,7 @@
 
 **Version actuelle : v6** (2027-01-02), jugée bien par le propriétaire, piliers corrigés ensuite à sa demande et essayés en solo. Fusionnée (PR 6) et publiée le 2027-01-02 sur son jeu Roblox « Votg » existant. Produits Robux de la Royal Box : plus tard, à sa demande (« Coming soon! » en attendant).
 
-**En cours : refonte low-poly pastel** (2027-01-02, branche `claude/project-thread-avpwwg`). Essai « boutique + menus » fait et essayé en solo dans Studio (PC et simulateur iPhone XR), avis du propriétaire attendu. Pas publié sur Roblox. Ensuite : île 1 complète (île, quai, garage, auction house au thème), puis bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
+**En cours : refonte low-poly pastel** (2027-01-02, branche `claude/project-thread-avpwwg`, PR 8). Style de l'essai accepté par le propriétaire. Île 1 refaite selon sa liste : logo lune + étoile, constellation par boutique, entrepôt abandonné ouvert (150 × 110), auction house en usine avec un seul compte à rebours, place, lampadaires et portique, menu en une ligne, icônes à plat, même corps carré pour tous (`Avatar.luau`), passants = amis (`Street.luau`). Pas publié sur Roblox. Ensuite : ciel gratuit du marketplace (à choisir avec lui), quai, bateau payant et île 2, Royal Chest par île (légendaire et mythique seulement).
 
 ## Reprendre
 1. Lire ce fichier, puis seulement les fichiers utiles à la demande. Contexte : docs/CONTEXTE.md. Style obligatoire : docs/DIRECTION-ARTISTIQUE.md.
@@ -17,8 +17,8 @@
 - Nettoyage 3D : leçon la première fois, grade d'établi (Common au départ, puis une rareté de plus par grade).
 - Tablette : vente, prix ±10 % symétrique, avis par objet. Un client n'entre que pour acheter.
 - Les 4 piliers servent aux enchères entre joueurs. Les étagères du fond portent les ventes à prix fixe, pour les clients PNJ et les joueurs. Le visiteur enchérit devant un pilier (« Bid ») ou ouvre « Browse shop » au comptoir ; il peut liker la boutique. Menu « Visit Shops ».
-- Auction house : théâtre blanc, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ, 2 lots mystère en pièces et la Royal Box en Robux (×1, ×10, chance de chaque objet affichée).
-- Avatars géants réduits (`Config.MaxCharacterHeight`), murs des boutiques rehaussés.
+- Auction house : ancienne usine, interface plein écran, 3 enchères toutes les 15 min avec rivaux PNJ, 2 lots mystère en pièces et la Royal Box en Robux (×1, ×10, chance de chaque objet affichée).
+- Avatars : même corps carré pour tous, géants réduits (`Config.MaxCharacterHeight`), murs des boutiques rehaussés.
 
 Essayé dans Studio en solo et à 2 joueurs (mode « Serveur & Clients » : visite, like, enchère sur pilier). **Pas essayé** : mobile, coffre partagé, vrai paiement en Robux, sauvegarde en ligne, passage d'une vraie sauvegarde v5 à la v6, ventes hors ligne, avatar géant.
 
@@ -34,7 +34,7 @@ Pour tester la sauvegarde : publier le jeu, puis Game Settings > Security > Enab
 
 ## Repères
 - Réglages : `src/shared/Config.luau`. Objets : `src/shared/Items.luau` (ne pas renommer les clés, elles sont sauvegardées).
-- Style : `src/shared/Style.luau` (couleurs), `src/shared/Toy.luau` (modèles 3D, `facet` taille les formes rondes en facettes), `src/client/Ui.luau` et `Window.luau` (interface), `Menu.luau` (barre du bas).
+- Style : `src/shared/Style.luau` (couleurs), `src/shared/Toy.luau` (modèles 3D, `facet` taille les formes rondes en facettes), `src/client/Ui.luau` et `Window.luau` (interface), `Menu.luau` (menu du bas).
 - Serveur : `src/server/Systems/`. Carte : `assets/Map.rbxm`, générée par `scripts/build-map.luau` (le relancer écrase les retouches manuelles de ce fichier).
 - Sauvegarde : ProfileStore (copié dans `vendor/`, licence Apache 2.0).
 

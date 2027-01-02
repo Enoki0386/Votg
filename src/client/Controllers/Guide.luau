@@ -117,7 +117,7 @@ local function currentStep(): Step?
 		if #Inventory.list(isFree) == 0 then
 			return step(6, "Find an item to keep", "Smash a crate: you will equip this one.", garage)
 		end
-		return step(6, "Equip an item", "Open your backpack below. The bonus shows in the corner.", nil)
+		return step(6, "Equip an item", "Open Menu, then your bag. The bonus shows in the corner.", nil)
 	end
 	local cost = Config.BenchGrades[2].cost
 	if Inventory.coins() < cost then

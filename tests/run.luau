@@ -122,6 +122,7 @@ for grade, info in Config.BenchGrades do
 end
 
 -- Conteneurs : taille, raretés, et un prix de départ nettement sous la valeur moyenne.
+check(#Toy.Constellations == Config.PlotCount, "une constellation par emplacement")
 check(#Style.Containers == #Config.ContainerTiers, "une couleur par conteneur")
 for _, tier in Config.ContainerTiers do
 	local worth = 0

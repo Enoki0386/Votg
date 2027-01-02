@@ -1,6 +1,6 @@
 --!strict
--- Barre du bas : objets équipés, livre des objets, sac, visite des boutiques, réglages. Un seul appui suffit.
--- Manette : flèche du bas pour aller sur la barre.
+-- Bouton central en bas : il ouvre une seule ligne d'icônes (équipés, livre, sac, visite, réglages).
+-- Manette : flèche du bas pour ouvrir la ligne.
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -24,7 +24,7 @@ local Teleport = require(script.Parent.Teleport)
 
 local C = Style.Color
 local SETTINGS = {
-	{ name = "pets", label = "Animals in the street" },
+	{ name = "pets", label = "People in the street" },
 	{ name = "guide", label = "Show the guide" },
 	{ name = "shadows", label = "Shadows" },
 }
@@ -309,47 +309,83 @@ local function startSettings(gui: ScreenGui): Window.Window
 end
 
 function Menu.start(gui: ScreenGui, backpack: Window.Window)
-	local bar = Ui.frame(gui, "MenuBar", UDim2.fromOffset(560, 108))
+	local bar = Ui.frame(gui, "MenuBar", UDim2.fromOffset(600, 214))
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -18)
 	Ui.autoScale(bar)
-	Window.onToggled(function(open)
-		bar.Visible = not open
-	end)
+
+	-- La ligne du menu, cachée tant qu'on n'appuie pas sur le bouton.
+	local strip = Ui.plate(bar, "Strip", UDim2.fromOffset(580, 104), C.panel, C.blue, 30).base
+	strip.AnchorPoint = Vector2.new(0.5, 1)
+	strip.Position = UDim2.new(0.5, 0, 1, -112)
+	strip.Visible = false
+	local stripScale = Instance.new("UIScale")
+	stripScale.Parent = strip
+	local row = Ui.frame(strip, "Row", UDim2.new(1, 0, 1, -16))
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	layout.Padding = UDim.new(0, 20)
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0, 34)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = bar
+	layout.Parent = row
 
-	local function button(order: number, name: string, icon: { Toy.Piece }, target: Window.Window): TextLabel
-		local main = target == backpack
-		local holder, label = Ui.round(
-			bar,
-			name,
-			if main then 106 else 80,
-			if main then { C.gold, C.goldDark } else { C.blue, C.blueDark },
-			icon,
-			target.toggle
-		)
+	local setLabel: (text: string) -> ()
+	local function show(open: boolean)
+		strip.Visible = open
+		setLabel(if open then "Close" else "Menu")
+		if open then
+			Ui.pop(stripScale, 1)
+		end
+	end
+	local main, mainLabel = Ui.round(
+		bar,
+		"Menu",
+		92,
+		{ C.purple, C.purpleDark },
+		Toy.star(2, 0.8, 0, 2, 0, C.gold),
+		function()
+			show(not strip.Visible)
+		end
+	)
+	setLabel = function(text)
+		mainLabel.Text = text
+	end
+	main.AnchorPoint = Vector2.new(0.5, 1)
+	main.Position = UDim2.fromScale(0.5, 1)
+	Window.onToggled(function(open)
+		bar.Visible = not open
+		show(false)
+	end)
+
+	local function button(
+		order: number,
+		name: string,
+		colors: { Color3 },
+		icon: { Toy.Piece },
+		target: Window.Window
+	): TextLabel
+		local holder, label = Ui.round(row, name, 74, colors, icon, target.toggle)
 		holder.LayoutOrder = order
 		return label
 	end
-	button(1, "Equipped", Toy.glove(), startEquipped(gui, backpack))
-	button(2, "Book", Toy.book(), startBook(gui))
-	local count = button(3, "Backpack", Toy.backpack(), backpack)
-	button(4, "Visit", Toy.shopIcon(), startVisit(gui))
-	button(5, "Settings", Toy.gear(), startSettings(gui))
-	count.TextSize = 23
+	button(1, "Equipped", { C.orange, C.orangeDark }, Toy.glove(), startEquipped(gui, backpack))
+	button(2, "Book", { C.pink, C.pinkDark }, Toy.book(), startBook(gui))
+	local count = button(3, "Backpack", { C.gold, C.goldDark }, Toy.backpack(), backpack)
+	button(4, "Visit", { C.blue, C.blueDark }, Toy.shopIcon(), startVisit(gui))
+	button(5, "Settings", { C.green, C.greenDark }, Toy.gear(), startSettings(gui))
 	Inventory.onChanged(function()
-		count.Text = `{#Inventory.list()}/{Config.InventoryCapacity}`
+		count.Text = `Bag {#Inventory.list()}/{Config.InventoryCapacity}`
 	end)
 
 	ContextActionService:BindAction("VotgMenuBar", function(_, state)
-		if state == Enum.UserInputState.Begin and not GuiService.SelectedObject then
-			GuiService:Select(bar)
+		if
+			state == Enum.UserInputState.Begin
+			and not GuiService.SelectedObject
+			and not Window.isAnyOpen()
+		then
+			show(true)
+			GuiService:Select(row)
 			return Enum.ContextActionResult.Sink
 		end
 		return Enum.ContextActionResult.Pass

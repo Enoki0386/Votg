@@ -18,7 +18,7 @@ Style.Color = {
 	slot = rgb(196, 217, 235),
 	dark = rgb(74, 92, 138),
 
-	-- Signature : l'or des trois boules du prêteur sur gages.
+	-- Or : l'étoile du logo, les pièces, les récompenses.
 	gold = rgb(255, 211, 105),
 	goldLight = rgb(255, 234, 163),
 	goldDark = rgb(232, 163, 72),
