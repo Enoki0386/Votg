@@ -186,11 +186,17 @@ function Restore.start(gui: ScreenGui)
 	empty.Position = UDim2.fromOffset(40, 0)
 
 	-- Commandes affichées pendant le nettoyage.
-	local panel = Ui.frame(gui, "RestorePanel", UDim2.fromOffset(620, 168), Color3.fromRGB(74, 48, 118))
+	local panel = Ui.frame(gui, "RestorePanel", UDim2.fromOffset(620, 168), C.dark)
 	panel.AnchorPoint = Vector2.new(0.5, 1)
 	panel.Position = UDim2.new(0.5, 0, 1, -16)
 	panel.Visible = false
 	panel.Active = true
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		local bar = gui:FindFirstChild("MenuBar")
+		if bar and bar:IsA("Frame") then
+			bar.Visible = not panel.Visible
+		end
+	end)
 	Ui.corner(panel, 24)
 	Ui.outline(panel, 5)
 	Ui.autoScale(panel)

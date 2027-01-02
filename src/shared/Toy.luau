@@ -1,12 +1,13 @@
 --!strict
--- Modèles 3D « jouet » construits en blocs, sans aucun asset importé.
+-- Modèles 3D low-poly construits en blocs, sans aucun asset importé.
+-- cyl() et ball() décrivent des formes rondes : facet() les taille en facettes au moment de construire.
 -- Servent au décor, aux objets exposés et aux icônes de l'interface. Le bas est à y = 0, la face vers -Z.
 local Style = require(script.Parent.Style)
 
 local C = Style.Color
 local rgb = Color3.fromRGB
 
-type Kind = "Box" | "Ball" | "Cylinder" | "Wedge"
+type Kind = "Box" | "Ball" | "Cylinder" | "Wedge" | "Corner"
 
 export type Piece = {
 	kind: Kind,
@@ -76,7 +77,7 @@ local function neon(piece: Piece): Piece
 	return piece
 end
 
--- Bloc aux coins arrondis, vu de face (axe Z) ou de dessus (axe Y).
+-- Bloc aux coins coupés, vu de face (axe Z) ou de dessus (axe Y). r : taille de la coupe.
 local function rounded(
 	axis: "Y" | "Z",
 	sx: number,
@@ -89,6 +90,7 @@ local function rounded(
 	color: Color3
 ): { Piece }
 	local pieces: { Piece }
+	local cut = r * math.sqrt(2)
 	if axis == "Z" then
 		pieces = {
 			box(sx - 2 * r, sy, sz, x, y, z, color),
@@ -98,7 +100,7 @@ local function rounded(
 			for _, b in { -1, 1 } do
 				table.insert(
 					pieces,
-					cyl("Z", 2 * r, sz, x + a * (sx / 2 - r), y + b * (sy / 2 - r), z, color)
+					box(cut, cut, sz, x + a * (sx / 2 - r), y + b * (sy / 2 - r), z, color, 0, 0, 45)
 				)
 			end
 		end
@@ -111,7 +113,7 @@ local function rounded(
 			for _, b in { -1, 1 } do
 				table.insert(
 					pieces,
-					cyl("Y", 2 * r, sy, x + a * (sx / 2 - r), y, z + b * (sz / 2 - r), color)
+					box(cut, sy, cut, x + a * (sx / 2 - r), y, z + b * (sz / 2 - r), color, 0, 45, 0)
 				)
 			end
 		end
@@ -129,6 +131,109 @@ local function join(...: { Piece }): { Piece }
 	return all
 end
 
+-- Pyramide à base carrée, pointe en haut : quatre coins. y est le bas de la pyramide.
+local function pyramid(
+	width: number,
+	height: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3,
+	turn: number?
+): { Piece }
+	local pieces: { Piece } = {}
+	local base = place(x, y + height / 2, z, 0, turn)
+	for quarter = 0, 3 do
+		table.insert(pieces, {
+			kind = "Corner" :: Kind,
+			size = Vector3.new(width / 2, height, width / 2),
+			cframe = base * CFrame.Angles(0, quarter * math.pi / 2, 0) * CFrame.new(-width / 4, 0, width / 4),
+			color = color,
+		})
+	end
+	return pieces
+end
+
+-- Pan incliné : le côté haut est vers +Z.
+local function wedge(
+	sx: number,
+	sy: number,
+	sz: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3,
+	ry: number?
+): Piece
+	return { kind = "Wedge", size = Vector3.new(sx, sy, sz), cframe = place(x, y, z, 0, ry), color = color }
+end
+
+-- Taille une forme ronde en facettes plates. Les boîtes passent telles quelles.
+local OCTAGON = math.sqrt(2) - 1
+local SMOOTH = 1.25 -- en dessous, une boule est un détail (œil, reflet) : on garde une seule pièce
+
+local function facet(piece: Piece, out: { Piece })
+	local function add(size: Vector3, offset: CFrame)
+		local copy = table.clone(piece)
+		copy.kind = "Box"
+		copy.size = size
+		copy.cframe = piece.cframe * offset
+		table.insert(out, copy)
+	end
+	local size = piece.size
+	if piece.kind == "Cylinder" then
+		local d = size.Y
+		if d < 0.6 then
+			add(Vector3.new(size.X, d * 0.88, d * 0.88), CFrame.new())
+			return
+		end
+		-- Huit côtés, ou six pour les petites pièces.
+		local count = if d < 2.6 then 3 else 4
+		local side = d * (if count == 3 then 1 / math.sqrt(3) else OCTAGON)
+		for index = 0, count - 1 do
+			add(Vector3.new(size.X, d, side), CFrame.Angles((index + 0.5) * math.pi / count, 0, 0))
+		end
+	elseif piece.kind == "Ball" and math.max(size.X, size.Y, size.Z) >= SMOOTH then
+		-- Trois blocs croisés, puis les douze arêtes coupées.
+		add(Vector3.new(size.X, size.Y * OCTAGON, size.Z * OCTAGON), CFrame.new())
+		add(Vector3.new(size.X * OCTAGON, size.Y, size.Z * OCTAGON), CFrame.new())
+		add(Vector3.new(size.X * OCTAGON, size.Y * OCTAGON, size.Z), CFrame.new())
+		local round = size.X == size.Y and size.Y == size.Z
+		local half = size / 2
+		local function edges(a: number, b: number, length: number, turn: CFrame)
+			if round then
+				for _, angle in { 45, -45 } do
+					add(
+						Vector3.new(2 * a, 2 * a * OCTAGON, length),
+						turn * CFrame.Angles(0, 0, math.rad(angle))
+					)
+				end
+				return
+			end
+			for _, sideA in { -1, 1 } do
+				for _, sideB in { -1, 1 } do
+					local run = Vector2.new(a * (1 - OCTAGON), b * (1 - OCTAGON))
+					local thick = math.min(a, b) * 0.7
+					local middle = Vector3.new(sideA * a, sideB * b, 0) * ((1 + OCTAGON) / 2)
+					local angle = math.atan2(-sideA * sideB * run.Y, run.X)
+					local normal = Vector3.new(sideA * run.Y, sideB * run.X, 0).Unit
+					add(
+						Vector3.new(run.Magnitude, thick, length),
+						turn * CFrame.new(middle - normal * (thick / 2)) * CFrame.Angles(0, 0, angle)
+					)
+				end
+			end
+		end
+		edges(half.X, half.Y, size.Z * OCTAGON, CFrame.new())
+		edges(half.Z, half.Y, size.X * OCTAGON, CFrame.Angles(0, math.pi / 2, 0))
+		edges(half.X, half.Z, size.Y * OCTAGON, CFrame.Angles(math.pi / 2, 0, 0))
+	else
+		table.insert(out, piece)
+	end
+end
+
+Toy.pyramid = pyramid
+Toy.wedge = wedge
 Toy.box = box
 Toy.ball = ball
 Toy.cyl = cyl
@@ -136,22 +241,257 @@ Toy.neon = neon
 Toy.rounded = rounded
 Toy.join = join
 
--- Emblème : trois boules dorées pendues à une barre.
+-- Étoile à facettes dans le plan de face. r : rayon des pointes ; inner : rayon des creux, en part de r.
+local function star(
+	r: number,
+	depth: number,
+	x: number,
+	y: number,
+	z: number,
+	color: Color3,
+	turn: number?,
+	points: number?,
+	inner: number?
+): { Piece }
+	local pieces: { Piece } = {}
+	local count = points or 5
+	local hollow = r * (inner or 0.5)
+	local half = math.pi / count
+	local side, base = hollow * math.sin(half), hollow * math.cos(half)
+	for index = 0, count - 1 do
+		local arm = CFrame.new(x, y, z) * CFrame.Angles(0, 0, math.rad(turn or 0) + index * 2 * half)
+		table.insert(pieces, {
+			kind = "Box" :: Kind,
+			size = Vector3.new(2 * side, base, depth),
+			cframe = arm * CFrame.new(0, base / 2, 0),
+			color = color,
+		})
+		for _, hand in { -1, 1 } do
+			table.insert(pieces, {
+				kind = "Wedge" :: Kind,
+				size = Vector3.new(depth, r - base, side),
+				cframe = arm
+					* CFrame.new(hand * side / 2, (r + base) / 2, 0)
+					* CFrame.Angles(0, -hand * math.pi / 2, 0),
+				color = color,
+			})
+		end
+	end
+	return pieces
+end
+
+Toy.star = star
+
+-- Triangle plein dans le plan de face, fait de deux pans inclinés.
+local function triangle(
+	a: Vector2,
+	b: Vector2,
+	c: Vector2,
+	depth: number,
+	z: number,
+	color: Color3
+): { Piece }
+	-- Le plus grand côté sert de base : la hauteur tombe toujours dedans.
+	if (b - c).Magnitude >= (a - b).Magnitude and (b - c).Magnitude >= (a - c).Magnitude then
+		a, b, c = b, c, a
+	elseif (a - c).Magnitude >= (a - b).Magnitude then
+		a, b, c = a, c, b
+	end
+	local foot = a + (b - a).Unit * (c - a):Dot((b - a).Unit)
+	local rise = c - foot
+	local pieces: { Piece } = {}
+	if rise.Magnitude < 0.02 then
+		return pieces
+	end
+	local up = rise.Unit
+	local upright = CFrame.Angles(0, 0, math.atan2(up.Y, up.X) - math.pi / 2)
+	for _, corner in { a, b } do
+		local run = foot - corner
+		if run.Magnitude > 0.02 then
+			local hand = if run:Dot(Vector2.new(up.Y, -up.X)) > 0 then 1 else -1
+			local middle = (corner + c) / 2
+			table.insert(pieces, {
+				kind = "Wedge" :: Kind,
+				size = Vector3.new(depth, rise.Magnitude, run.Magnitude),
+				cframe = CFrame.new(middle.X, middle.Y, z)
+					* upright
+					* CFrame.Angles(0, hand * math.pi / 2, 0),
+				color = color,
+			})
+		end
+	end
+	return pieces
+end
+
+Toy.triangle = triangle
+
+-- Logo : un croissant de lune pastel, une étoile en son centre, posés sur de petits nuages.
 function Toy.emblem(): { Piece }
-	return {
-		cyl("X", 0.5, 5.4, 0, 4.6, 0, C.goldDark),
-		ball(0.9, 0.9, 0.9, -2.7, 4.6, 0, C.gold),
-		ball(0.9, 0.9, 0.9, 2.7, 4.6, 0, C.gold),
-		cyl("Y", 0.3, 1, -1.7, 4, 0, C.goldDark),
-		cyl("Y", 0.3, 1, 1.7, 4, 0, C.goldDark),
-		cyl("Y", 0.3, 2.4, 0, 3.4, 0, C.goldDark),
-		ball(2.1, 2.1, 2.1, -1.7, 2.8, 0, C.gold),
-		ball(2.1, 2.1, 2.1, 1.7, 2.8, 0, C.gold),
-		ball(2.1, 2.1, 2.1, 0, 1.1, 0, C.gold),
-		ball(0.5, 0.6, 0.3, -2, 3.3, -0.85, C.white, 30),
-		ball(0.5, 0.6, 0.3, 1.4, 3.3, -0.85, C.white, 30),
-		ball(0.5, 0.6, 0.3, -0.3, 1.6, -0.85, C.white, 30),
+	local pieces: { Piece } = {}
+	local outer, inner, gap = 2.7, 2.05, 1
+	local center = Vector2.new(0, 3)
+	local opening = math.rad(162) -- vers la droite et un peu vers le haut, vu de face
+	local hole = center + Vector2.new(math.cos(opening), math.sin(opening)) * gap
+	local outerHorn = math.acos((outer * outer + gap * gap - inner * inner) / (2 * outer * gap))
+	local innerHorn = math.acos((outer * outer - gap * gap - inner * inner) / (2 * inner * gap))
+	local sky, lilac, rose = rgb(132, 200, 255), rgb(176, 174, 252), rgb(240, 180, 232)
+	local count = 12
+	local function rim(from: Vector2, radius: number, horn: number, share: number): Vector2
+		local angle = opening + horn + (2 * math.pi - 2 * horn) * share
+		return from + Vector2.new(math.cos(angle), math.sin(angle)) * radius
+	end
+	for index = 0, count - 1 do
+		local from, to = index / count, (index + 1) / count
+		local a, b = rim(center, outer, outerHorn, from), rim(center, outer, outerHorn, to)
+		local c, d = rim(hole, inner, innerHorn, from), rim(hole, inner, innerHorn, to)
+		-- Bleu ciel en haut, lilas, puis rose en bas.
+		local low = math.clamp((5.7 - (a.Y + b.Y) / 2) / 5.4, 0, 1)
+		local color = if low < 0.5 then sky:Lerp(lilac, low * 2) else lilac:Lerp(rose, low * 2 - 1)
+		pieces = join(pieces, triangle(a, b, c, 1, 0, color), triangle(b, d, c, 1, 0, color))
+	end
+	local heart = hole + Vector2.new(0.1, 0.05)
+	return join(
+		pieces,
+		star(1.5, 0.7, heart.X, heart.Y, 0, C.gold, 10),
+		star(0.95, 1, heart.X, heart.Y, 0, C.goldLight, 10),
+		star(0.45, 0.4, -2.5, 5.3, 0, C.goldLight, 12, 4, 0.4),
+		star(0.3, 0.4, 2.7, 5.4, 0, C.white, 0, 4, 0.4),
+		{
+			ball(2.3, 1.7, 1.7, 1.5, 0.75, -0.2, rgb(226, 240, 255)),
+			ball(2.6, 2.1, 2.1, -0.1, 0.8, -0.3, C.white),
+			ball(1.9, 1.4, 1.5, -1.7, 0.6, -0.2, rgb(255, 232, 246)),
+		}
+	)
+end
+
+-- Une constellation par emplacement de boutique, dans l'ordre des parcelles.
+-- stars : positions de -1 à 1 ; links : traits entre deux étoiles ; main : la plus brillante.
+type Constellation = { name: string, main: number, stars: { { number } }, links: { { number } } }
+local constellations: { Constellation } = {
+	{
+		name = "Big Dipper",
+		main = 1,
+		stars = {
+			{ -0.85, 0.3 },
+			{ -0.5, 0.45 },
+			{ -0.15, 0.25 },
+			{ 0.15, 0.05 },
+			{ 0.2, -0.45 },
+			{ 0.72, -0.45 },
+			{ 0.78, 0.05 },
+		},
+		links = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 4 } },
+	},
+	{
+		name = "Cassiopeia",
+		main = 3,
+		stars = { { -0.82, 0.35 }, { -0.42, -0.4 }, { 0, 0.2 }, { 0.42, -0.4 }, { 0.82, 0.35 } },
+		links = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 5 } },
+	},
+	{
+		name = "Orion",
+		main = 1,
+		stars = {
+			{ -0.5, 0.65 },
+			{ 0.45, 0.6 },
+			{ -0.22, -0.04 },
+			{ 0, 0.02 },
+			{ 0.22, 0.08 },
+			{ -0.45, -0.7 },
+			{ 0.5, -0.65 },
+		},
+		links = { { 1, 2 }, { 1, 3 }, { 2, 5 }, { 3, 4 }, { 4, 5 }, { 3, 6 }, { 5, 7 } },
+	},
+	{
+		name = "Swan",
+		main = 1,
+		stars = { { 0, 0.8 }, { 0, 0.25 }, { -0.72, 0.4 }, { 0.72, 0.1 }, { 0, -0.8 } },
+		links = { { 1, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 } },
+	},
+	{
+		name = "Lyre",
+		main = 1,
+		stars = { { 0.35, 0.75 }, { -0.1, 0.4 }, { 0.35, 0.15 }, { -0.4, -0.45 }, { 0.05, -0.7 } },
+		links = { { 1, 2 }, { 1, 3 }, { 2, 3 }, { 2, 4 }, { 4, 5 }, { 5, 3 } },
+	},
+	{
+		name = "Lion",
+		main = 4,
+		stars = {
+			{ -0.85, -0.3 },
+			{ -0.45, 0.2 },
+			{ 0.25, 0.1 },
+			{ 0.3, -0.4 },
+			{ 0.3, 0.55 },
+			{ 0.62, 0.72 },
+			{ 0.82, 0.4 },
+		},
+		links = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 }, { 3, 5 }, { 5, 6 }, { 6, 7 } },
+	},
+	{
+		name = "Scorpion",
+		main = 3,
+		stars = {
+			{ 0.55, 0.72 },
+			{ 0.82, 0.3 },
+			{ 0.38, 0.28 },
+			{ 0.12, -0.12 },
+			{ 0, -0.55 },
+			{ -0.4, -0.75 },
+			{ -0.75, -0.42 },
+			{ -0.55, -0.1 },
+		},
+		links = { { 1, 3 }, { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 6 }, { 6, 7 }, { 7, 8 } },
+	},
+	{
+		name = "Dolphin",
+		main = 2,
+		stars = { { 0.05, 0.6 }, { 0.6, 0.45 }, { 0.4, -0.02 }, { -0.12, 0.1 }, { -0.6, -0.65 } },
+		links = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 }, { 4, 5 } },
+	},
+}
+Toy.Constellations = constellations
+
+-- Médaillon d'une boutique : ciel de nuit doux, constellation en relief des deux côtés. Diamètre 7.
+function Toy.constellation(index: number, color: Color3): { Piece }
+	local sign = constellations[index]
+	local pieces: { Piece } = {
+		cyl("Z", 7, 0.7, 0, 3.5, 0, color),
+		cyl("Z", 6.2, 0.9, 0, 3.5, 0, rgb(108, 128, 196)),
 	}
+	local function spot(number: number): Vector2
+		-- Miroir : la face est vers -Z, donc la droite du lecteur est vers -X.
+		return Vector2.new(-sign.stars[number][1], sign.stars[number][2]) * 2.55 + Vector2.new(0, 3.5)
+	end
+	for _, link in sign.links do
+		local from, to = spot(link[1]), spot(link[2])
+		local line, middle = to - from, (from + to) / 2
+		table.insert(
+			pieces,
+			box(
+				line.Magnitude,
+				0.16,
+				1.05,
+				middle.X,
+				middle.Y,
+				0,
+				C.blueLight,
+				0,
+				0,
+				math.deg(math.atan2(line.Y, line.X))
+			)
+		)
+	end
+	for number in sign.stars do
+		local point = spot(number)
+		if number == sign.main then
+			pieces = join(pieces, star(0.95, 1.35, point.X, point.Y, 0, C.gold, 8))
+		else
+			table.insert(pieces, box(0.46, 0.46, 1.25, point.X, point.Y, 0, C.goldLight))
+			table.insert(pieces, box(0.46, 0.46, 1.25, point.X, point.Y, 0, C.goldLight, 0, 0, 45))
+		end
+	end
+	return pieces
 end
 
 -- Caisse d'environ 4 studs, à bords épais. La première pièce sert de corps.
@@ -249,29 +589,31 @@ Toy.Crates = crates
 
 function Toy.backpack(): { Piece }
 	return join(
-		rounded("Z", 3.4, 3.8, 1.8, 0.9, 0, 2, 0, C.orange),
+		rounded("Z", 1.7, 1.2, 0.6, 0.4, 0, 4.2, 0.2, C.orangeDark),
+		rounded("Z", 3.5, 4, 1.8, 0.9, 0, 2, 0, C.orange),
+		rounded("Z", 3.5, 1.7, 2.1, 0.7, 0, 3.15, 0, C.orangeDark),
 		{
-			cyl("Z", 1.5, 0.5, 0, 4, 0.2, C.orangeDark),
-			ball(3.3, 2, 2.2, 0, 3.2, -0.1, C.orangeDark),
 			box(0.5, 1.2, 0.3, 0, 2.4, -1.15, C.gold),
-			box(1.0, 3, 1.2, -1.9, 1.7, 0, C.orangeDark),
-			box(1.0, 3, 1.2, 1.9, 1.7, 0, C.orangeDark),
+			box(0.8, 2.4, 1.2, -1.9, 1.5, 0, C.orangeDark),
+			box(0.8, 2.4, 1.2, 1.9, 1.5, 0, C.orangeDark),
 		},
-		rounded("Z", 2.3, 1.5, 0.6, 0.4, 0, 1.2, -1.1, C.gold),
-		{ box(1.3, 0.25, 0.2, 0, 1.5, -1.45, C.goldDark) }
+		rounded("Z", 2.3, 1.4, 0.6, 0.4, 0, 1, -1.1, C.gold),
+		{ box(1.3, 0.25, 0.2, 0, 1.2, -1.45, C.goldDark) }
 	)
 end
 
 -- Gant de boxe : icône des dégâts.
 function Toy.glove(): { Piece }
-	return {
-		ball(3.6, 3.4, 3, 0, 3, 0, C.red),
-		ball(3, 2.6, 2.6, 0.2, 1.9, 0, C.red),
-		ball(1.5, 2.2, 1.6, -1.6, 2.4, -0.9, C.redDark, 20),
-		cyl("Y", 2.5, 1.3, 0.2, 0.5, 0, C.white),
-		cyl("Y", 2.6, 0.4, 0.2, 0.9, 0, C.gold),
-		ball(0.7, 0.5, 0.3, 0.7, 3.9, -1.2, C.white, -20),
-	}
+	return join(
+		rounded("Z", 3.5, 3, 2, 0.8, 0.1, 3, 0, C.red),
+		rounded("Z", 1.4, 2.2, 2.3, 0.45, -1.7, 2.5, -0.1, C.redDark),
+		{
+			box(2.7, 1.5, 1.8, 0.2, 1.2, 0, C.red),
+			box(3, 1, 2.1, 0.2, 0.5, 0, C.white),
+			box(3.1, 0.4, 2.2, 0.2, 1.1, 0, C.gold),
+			box(1.5, 0.4, 0.2, 0.6, 3.9, -1.05, C.white),
+		}
+	)
 end
 
 function Toy.shopIcon(): { Piece }
@@ -288,24 +630,47 @@ function Toy.shopIcon(): { Piece }
 		table.insert(pieces, box(0.9, 0.25, 1.7, x, 2.7, -1.5, color, -35))
 		table.insert(pieces, cyl("Z", 0.9, 0.25, x, 2.25, -2.15, color))
 	end
-	for _, x in { -0.9, 0, 0.9 } do
-		table.insert(pieces, ball(1, 1, 1, x, if x == 0 then 4.1 else 3.5, -0.4, C.gold))
-	end
-	return pieces
+	return join(pieces, star(1.1, 0.5, 0, 4.1, -0.4, C.gold))
 end
 
--- Fontaine ronde, icône de la place centrale.
-function Toy.plazaIcon(): { Piece }
-	return {
-		cyl("Y", 4.6, 0.5, 0, 0.25, 0, C.stoneDark),
-		cyl("Y", 4, 0.8, 0, 0.7, 0, C.stone),
-		cyl("Y", 3.3, 0.2, 0, 1.1, 0, C.blueLight),
-		cyl("Y", 0.8, 2, 0, 2, 0, C.stone),
-		cyl("Y", 2.3, 0.4, 0, 2.9, 0, C.stone),
-		cyl("Y", 1.8, 0.2, 0, 3.1, 0, C.blueLight),
-		ball(1.3, 1.3, 1.3, 0, 3.9, 0, C.gold),
-		ball(0.35, 0.45, 0.2, -0.25, 4.2, -0.55, C.white),
+-- Fontaine de récupération : un bassin de béton et trois vieux tuyaux. Largeur 13.
+function Toy.fountain(): { Piece }
+	local concrete, water = C.stone:Lerp(C.wall, 0.5), C.blueLight
+	local pieces = {
+		cyl("Y", 11.4, 0.5, 0, 0.9, 0, water),
 	}
+	-- Margelle à huit côtés, avec une bande d'acier.
+	for side = 0, 7 do
+		local turn = CFrame.Angles(0, side * math.pi / 4, 0)
+		for _, part in
+			{ box(5.4, 1.7, 0.9, 0, 1.1, -6, concrete), box(5.6, 0.35, 1.2, 0, 2, -6, C.stoneDark) }
+		do
+			part.cframe = turn * part.cframe
+			table.insert(pieces, part)
+		end
+	end
+	-- Trois tuyaux coudés d'où l'eau retombe.
+	for index, height in { 7.4, 5.6, 4.2 } do
+		local turn = CFrame.Angles(0, math.rad(index * 120 - 60), 0)
+		local color = ({ C.orange, C.teal, C.pink })[index]
+		local pour = box(0.6, height - 0.9, 0.6, 0, (height + 0.7) / 2, -3.4, water)
+		pour.transparency = 0.25
+		for _, part in
+			{
+				box(1, height, 1, 0, height / 2 + 0.5, -0.9, color),
+				box(1.4, 0.5, 1.4, 0, 1.4, -0.9, C.stoneDark),
+				box(1.4, 0.5, 1.4, 0, height - 0.6, -0.9, C.stoneDark),
+				box(1, 1, 2.9, 0, height + 0.5, -2.35, color),
+				box(1.4, 1.4, 0.45, 0, height + 0.5, -2.3, C.stoneDark),
+				pour,
+				box(1.6, 0.1, 1.6, 0, 1.18, -3.4, C.white),
+			}
+		do
+			part.cframe = turn * part.cframe
+			table.insert(pieces, part)
+		end
+	end
+	return pieces
 end
 
 -- Modèles des objets. Clés identiques à celles de Items.
@@ -536,14 +901,10 @@ function Toy.item(itemId: string, level: number): { Piece }
 end
 
 function Toy.coin(): { Piece }
-	return {
+	return join({
 		cyl("Z", 4, 0.7, 0, 2, 0, C.goldDark),
 		cyl("Z", 3.3, 0.8, 0, 2, 0, C.gold),
-		cyl("Z", 2.5, 0.9, 0, 2, 0, C.goldLight),
-		ball(0.9, 0.9, 0.5, 0, 1.45, -0.4, C.goldDark),
-		ball(0.9, 0.9, 0.5, -0.55, 2.4, -0.4, C.goldDark),
-		ball(0.9, 0.9, 0.5, 0.55, 2.4, -0.4, C.goldDark),
-	}
+	}, star(1.25, 1.1, 0, 2, 0, C.goldLight))
 end
 
 function Toy.tablet(): { Piece }
@@ -606,24 +967,23 @@ Toy.Tools = tools
 -- Icônes de menu
 function Toy.gavel(): { Piece }
 	return {
-		box(0.6, 3.8, 0.6, 0.6, 2, 0, C.woodLight, 0, 0, 40),
-		cyl("X", 1.6, 2.6, -0.9, 3.5, 0, C.wood),
-		cyl("X", 1.8, 0.4, -2, 3.5, 0, C.gold),
-		cyl("X", 1.8, 0.4, 0.2, 3.5, 0, C.gold),
-		cyl("Y", 3, 0.6, -0.9, 0.5, 0, C.woodDark),
-		cyl("Y", 2.4, 0.3, -0.9, 0.9, 0, C.gold),
+		box(0.8, 3, 0.8, 0, 2, 0, C.woodLight),
+		box(3.4, 1.7, 1.7, 0, 3.9, 0, C.wood),
+		box(0.6, 2.1, 2.1, -1.5, 3.9, 0, C.gold),
+		box(0.6, 2.1, 2.1, 1.5, 3.9, 0, C.gold),
+		box(3.6, 0.6, 2.6, 0, 0.3, 0, C.woodDark),
+		box(2.8, 0.35, 2, 0, 0.75, 0, C.gold),
 	}
 end
 
 function Toy.book(): { Piece }
-	return {
+	return join({
 		box(3.2, 4, 0.9, 0, 2, 0, C.purple),
 		box(2.9, 3.7, 0.95, 0.2, 2, 0.02, C.white),
 		box(3.2, 4, 0.25, 0, 2, -0.45, C.purple),
 		box(0.5, 4.05, 1, -1.5, 2, 0, C.purpleDark),
-		ball(1.3, 1.3, 0.4, 0.2, 2.3, -0.5, C.gold),
-		box(1.4, 0.3, 0.2, 0.2, 1.1, -0.6, C.goldLight),
-	}
+		box(1.4, 0.3, 0.2, 0.2, 0.8, -0.6, C.goldLight),
+	}, star(0.95, 0.3, 0.2, 2.4, -0.6, C.gold))
 end
 
 function Toy.gear(): { Piece }
@@ -633,55 +993,6 @@ function Toy.gear(): { Piece }
 	end
 	table.insert(pieces, cyl("Z", 1.9, 0.9, 0, 2, 0, C.stoneDark))
 	table.insert(pieces, cyl("Z", 1.2, 1, 0, 2, 0, C.ink))
-	return pieces
-end
-
--- Petits animaux de la rue et clients des boutiques. Même graine, même animal.
-local FURS = {
-	{ rgb(226, 158, 92), rgb(255, 236, 204) },
-	{ rgb(250, 246, 240), rgb(255, 186, 200) },
-	{ rgb(150, 152, 176), rgb(236, 238, 246) },
-	{ rgb(255, 178, 92), rgb(255, 244, 222) },
-	{ rgb(140, 96, 72), rgb(240, 212, 176) },
-}
-
-function Toy.pet(seed: number): { Piece }
-	local fur = FURS[seed % #FURS + 1]
-	local main, light = fur[1], fur[2]
-	local pieces = {
-		ball(2.3, 2.1, 2.9, 0, 1.6, 0.4, main),
-		ball(1.5, 1.4, 1, 0, 1.5, -0.8, light),
-		ball(2.7, 2.5, 2.4, 0, 3.3, -0.7, main),
-		-- Visage très simple : deux yeux ronds et un museau.
-		ball(0.36, 0.5, 0.2, -0.6, 3.45, -1.82, C.ink),
-		ball(0.36, 0.5, 0.2, 0.6, 3.45, -1.82, C.ink),
-		ball(0.9, 0.6, 0.5, 0, 2.9, -1.75, light),
-		ball(0.34, 0.24, 0.2, 0, 3.08, -2, C.ink),
-	}
-	for _, x in { -0.65, 0.65 } do
-		for _, z in { -0.5, 1.3 } do
-			table.insert(pieces, cyl("Y", 0.75, 0.9, x, 0.45, z, light))
-		end
-	end
-	local kind = seed % 3
-	if kind == 0 then -- chien : oreilles tombantes
-		for _, side in { -1, 1 } do
-			table.insert(pieces, ball(0.7, 1.7, 1, side * 1.35, 3.4, -0.5, C.woodDark, side * 12))
-		end
-		table.insert(pieces, ball(0.5, 1.2, 0.5, 0, 2.6, 1.9, main))
-	elseif kind == 1 then -- chat : oreilles pointues
-		for _, side in { -1, 1 } do
-			table.insert(pieces, box(0.85, 0.85, 0.35, side * 0.8, 4.4, -0.6, main, 0, 0, 45))
-			table.insert(pieces, box(0.45, 0.45, 0.4, side * 0.8, 4.35, -0.66, C.pink, 0, 0, 45))
-		end
-		table.insert(pieces, ball(0.45, 2.2, 0.45, 0, 2.9, 1.9, main))
-	else -- lapin : longues oreilles
-		for _, side in { -1, 1 } do
-			table.insert(pieces, ball(0.7, 2.4, 0.5, side * 0.6, 5.2, -0.4, main, side * -8))
-			table.insert(pieces, ball(0.36, 1.7, 0.3, side * 0.6, 5.2, -0.56, C.pink, side * -8))
-		end
-		table.insert(pieces, ball(0.9, 0.9, 0.9, 0, 1.8, 1.9, light))
-	end
 	return pieces
 end
 
@@ -712,68 +1023,239 @@ end
 -- Décor
 function Toy.tree(dark: Color3, light: Color3): { Piece }
 	return {
-		cyl("Y", 2, 6, 0, 3, 0, C.woodDark),
-		ball(4.2, 1.6, 4.2, 0, 0.1, 0, C.woodDark),
-		ball(10, 9, 10, 0, 8.6, 0, dark),
-		ball(8.2, 8, 8.2, 0.3, 11.6, -0.2, light),
-		ball(5, 5, 5, -0.4, 14.8, 0.2, light),
-		ball(4.6, 4.6, 4.6, 3.6, 8.4, -1.4, light),
-		ball(4, 4, 4, -3.6, 9.4, 1.4, light),
+		cyl("Y", 1.8, 6.4, 0, 3.2, 0, C.woodDark),
+		ball(9, 9, 9, 0, 9, 0, dark),
+		ball(6.4, 6.4, 6.4, 0.6, 13, -0.4, light),
 	}
+end
+
+-- Sapin : trois pyramides empilées et tournées.
+function Toy.pine(dark: Color3, light: Color3): { Piece }
+	return join(
+		{ cyl("Y", 1.7, 3.4, 0, 1.7, 0, C.woodDark) },
+		pyramid(10, 7.6, 0, 2.8, 0, dark),
+		pyramid(8.2, 6.6, 0, 6.8, 0, dark:Lerp(light, 0.5), 30),
+		pyramid(6, 6, 0, 10.6, 0, light, 60)
+	)
 end
 
 function Toy.bush(color: Color3): { Piece }
 	return {
-		ball(4, 3.4, 3.6, 0, 1.1, 0, color),
-		ball(3, 2.6, 3, 2, 0.8, 0.2, color),
-		ball(2.8, 2.2, 2.8, -1.9, 0.7, -0.2, color),
+		ball(3.6, 3.6, 3.6, 0, 1, 0, color),
+		box(2.4, 2, 2.4, 2, 0.8, 0.2, color, 20, 35, 15),
 	}
 end
 
 function Toy.flower(color: Color3): { Piece }
 	return {
-		cyl("Y", 0.25, 1.4, 0, 0.7, 0, C.greenDark),
-		ball(1.4, 0.7, 1.4, 0, 1.5, 0, color),
-		ball(0.6, 0.6, 0.6, 0, 1.8, 0, C.goldLight),
+		box(0.25, 1.5, 0.25, 0, 0.75, 0, C.greenDark),
+		box(1.2, 0.35, 1.2, 0, 1.5, 0, color),
+		box(1.2, 0.3, 1.2, 0, 1.5, 0, color, 0, 45),
+		box(0.5, 0.35, 0.5, 0, 1.75, 0, C.goldLight),
 	}
 end
 
 function Toy.rock(): { Piece }
 	return {
-		ball(4, 3, 3.6, 0, 0.9, 0, C.stone),
-		ball(2.4, 1.8, 2.4, 1.9, 0.5, -0.8, C.stoneDark),
+		box(3.2, 2.6, 3, 0, 0.9, 0, C.stone, 18, 30, 12),
+		box(2, 1.7, 1.9, 1.9, 0.5, -0.8, C.stoneDark, 30, 10, 20),
 	}
 end
 
+-- Plot de chantier.
+function Toy.cone(): { Piece }
+	return join(
+		{ box(2, 0.3, 2, 0, 0.15, 0, C.orangeDark) },
+		pyramid(1.5, 3, 0, 0.3, 0, C.orange),
+		{ box(0.98, 0.5, 0.98, 0, 1.5, 0, C.white) }
+	)
+end
+
 function Toy.lamp(color: Color3): { Piece }
-	return {
-		cyl("Y", 2, 0.8, 0, 0.4, 0, C.ink),
-		cyl("Y", 0.7, 9, 0, 4.9, 0, C.ink),
-		cyl("Y", 1.5, 0.5, 0, 9.3, 0, color),
-		neon(ball(2.4, 2.4, 2.4, 0, 10.6, 0, C.goldLight)),
-		cyl("Y", 1.9, 0.5, 0, 11.7, 0, color),
-		ball(0.7, 0.9, 0.7, 0, 12.2, 0, color),
-	}
+	return join({
+		box(2, 1, 2, 0, 0.5, 0, C.stone),
+		box(1.5, 0.4, 1.5, 0, 1.2, 0, C.stoneDark),
+		box(0.6, 10.4, 0.6, 0, 6.2, 0, C.dark),
+		box(0.9, 0.5, 0.9, 0, 7.6, 0, color),
+		box(0.5, 0.5, 3.4, 0, 11.3, -1.5, C.dark),
+		box(0.35, 0.35, 2.6, 0, 10.3, -1, C.dark, 42),
+		box(0.3, 0.9, 0.3, 0, 10.9, -3, C.dark),
+	}, pyramid(3, 1.4, 0, 9.2, -3, color), { neon(box(1.5, 0.5, 1.5, 0, 9, -3, C.goldLight)) })
+end
+
+-- Portique de chantier, sans texte : deux pieds en treillis et une poutre. half : demi-largeur.
+function Toy.gantry(half: number, height: number, color: Color3): { Piece }
+	local pieces: { Piece } = {}
+	local function bar(x1: number, y1: number, x2: number, y2: number, z: number, thick: number, tint: Color3)
+		local dx, dy = x2 - x1, y2 - y1
+		table.insert(
+			pieces,
+			box(
+				math.sqrt(dx * dx + dy * dy),
+				thick,
+				thick,
+				(x1 + x2) / 2,
+				(y1 + y2) / 2,
+				z,
+				tint,
+				0,
+				0,
+				math.deg(math.atan2(dy, dx))
+			)
+		)
+	end
+	for _, side in { -1, 1 } do
+		local x = side * half
+		table.insert(pieces, box(5, 1.6, 4, x, 0.8, 0, C.stone))
+		table.insert(pieces, box(5.2, 0.5, 4.2, x, 1.3, 0, C.gold))
+		for _, leg in { -1.4, 1.4 } do
+			table.insert(pieces, box(0.8, height, 0.9, x + leg, height / 2 + 1, 0, color))
+		end
+		local steps = 4
+		for index = 0, steps - 1 do
+			local low, high = 1.8 + index * (height - 2) / steps, 1.8 + (index + 1) * (height - 2) / steps
+			local hand = if index % 2 == 0 then 1 else -1
+			bar(x - hand * 1.4, low, x + hand * 1.4, high, 0, 0.5, C.stoneDark)
+		end
+	end
+	local top = height + 1.2
+	table.insert(pieces, box(half * 2 + 4, 0.9, 1, 0, top, 0, color))
+	table.insert(pieces, box(half * 2 + 4, 0.9, 1, 0, top - 3.4, 0, color))
+	local count = 10
+	for index = 0, count - 1 do
+		local x, width = (index / count - 0.5) * 2 * half, 2 * half / count
+		local up = index % 2 == 0
+		bar(x, top - (if up then 3.2 else 0), x + width, top - (if up then 0 else 3.2), 0, 0.5, C.stoneDark)
+	end
+	return pieces
+end
+
+-- Étoile suspendue à un fil. y = 0 est le centre de l'étoile.
+function Toy.starLantern(cord: number, color: Color3): { Piece }
+	local pieces = star(1.6, 0.8, 0, 0, 0, color)
+	table.insert(pieces, box(0.15, cord, 0.15, 0, cord / 2 + 1, 0, C.dark))
+	return pieces
+end
+
+-- Lierre plaqué sur un mur (face vers -Z). Le haut est à y = 0, des guirlandes de feuilles retombent.
+function Toy.ivy(width: number, height: number, seed: number): { Piece }
+	local pieces = { box(width, 1.3, 1.1, 0, -0.2, 0, C.leaf) }
+	local tints = { C.leaf, C.leafLight, C.grassSide }
+	local count = math.max(3, math.floor(width / 2.6))
+	for index = 1, count do
+		local drop = height * (0.3 + 0.7 * math.abs(math.sin(seed + index * 2.3)))
+		local x = (index - (count + 1) / 2) * width / count
+		local y, leaf, side = -0.4, 2.5, 1
+		while -y < drop do
+			table.insert(
+				pieces,
+				box(
+					leaf,
+					leaf,
+					0.7,
+					x + side * 0.35,
+					y,
+					0,
+					tints[(index + seed + side) % 3 + 1],
+					0,
+					0,
+					45 + side * 12
+				)
+			)
+			y -= leaf * 0.95
+			leaf = math.max(1.1, leaf * 0.86)
+			side = -side
+		end
+	end
+	return pieces
+end
+
+-- Rayonnage d'entrepôt garni de cartons. Largeur 14, face vers -Z.
+function Toy.rack(color: Color3): { Piece }
+	local pieces: { Piece } = {}
+	for _, x in { -6.8, 6.8 } do
+		for _, z in { -1.6, 1.6 } do
+			table.insert(pieces, box(0.6, 13, 0.6, x, 6.5, z, color))
+		end
+		table.insert(pieces, box(0.3, 0.4, 5, x, 7, 0, C.stoneDark, 50))
+	end
+	local cartons = { C.woodLight, C.wood, C.blueLight, C.wall, C.pink }
+	for shelf = 0, 2 do
+		local y = 1 + shelf * 5
+		table.insert(pieces, box(14, 0.5, 4, 0, y, 0, C.woodLight))
+		table.insert(pieces, box(14, 0.8, 0.4, 0, y, -2, color))
+		for slot = 0, 2 do
+			if (shelf + slot) % 4 ~= 3 then
+				local size = 2.2 + ((shelf * 3 + slot * 2) % 4) * 0.4
+				table.insert(
+					pieces,
+					box(
+						size + 0.6,
+						size,
+						2.8,
+						(slot - 1) * 4.3,
+						y + 0.25 + size / 2,
+						0,
+						cartons[(shelf * 2 + slot) % 5 + 1],
+						0,
+						(slot - 1) * 7
+					)
+				)
+			end
+		end
+	end
+	return pieces
 end
 
 function Toy.barrel(color: Color3, dark: Color3): { Piece }
 	return {
 		cyl("Y", 3, 4, 0, 2, 0, color),
-		cyl("Y", 3.25, 0.4, 0, 0.3, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 1.5, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 2.7, 0, dark),
-		cyl("Y", 3.25, 0.4, 0, 3.9, 0, dark),
+		cyl("Y", 3.3, 0.5, 0, 1.3, 0, dark),
+		cyl("Y", 3.3, 0.5, 0, 3.6, 0, dark),
 	}
+end
+
+-- Servante d'atelier à tiroirs, face vers -Z.
+function Toy.toolChest(color: Color3, dark: Color3): { Piece }
+	local pieces = {
+		box(5, 4.2, 3, 0, 2.6, 0, color),
+		box(5.3, 0.4, 3.3, 0, 4.8, 0, C.dark),
+		box(4.4, 0.5, 2.6, 0, 0.4, 0, C.dark),
+		box(2, 1, 1.4, -1, 5.4, 0, dark),
+		box(1.2, 0.3, 0.3, -1, 6.1, 0, C.metal),
+	}
+	for row = 0, 2 do
+		table.insert(pieces, box(4.4, 1, 0.3, 0, 1.5 + row * 1.25, -1.5, dark))
+		table.insert(pieces, box(2, 0.25, 0.4, 0, 1.7 + row * 1.25, -1.6, C.metal))
+	end
+	return pieces
+end
+
+-- Palettes empilées et un carton dessus.
+function Toy.pallets(): { Piece }
+	local pieces = {
+		box(3, 2.4, 2.6, -0.5, 4, 0.3, C.woodLight, 0, 14),
+		box(3.05, 2.45, 0.6, -0.5, 4, 0.3, C.wall, 0, 14),
+	}
+	for level = 0, 2 do
+		local y, turn = 0.45 + level * 0.95, level * 5 - 4
+		for _, z in { -2, 0, 2 } do
+			table.insert(pieces, box(6, 0.5, 0.7, 0, y - 0.15, z, C.woodDark, 0, turn))
+		end
+		for _, x in { -2.4, -0.8, 0.8, 2.4 } do
+			table.insert(pieces, box(1.2, 0.25, 5, x, y + 0.2, 0, C.wood, 0, turn))
+		end
+	end
+	return pieces
 end
 
 function Toy.tireStack(): { Piece }
 	local pieces: { Piece } = {}
 	for i, x in { 0, 0.3, -0.2 } do
 		local y = (i - 1) * 1.3 + 0.65
-		table.insert(pieces, cyl("Y", 4.2, 1.2, x, y, 0, C.rubber))
-		table.insert(pieces, cyl("Y", 3.7, 1.35, x, y, 0, rgb(84, 76, 110)))
-		table.insert(pieces, cyl("Y", 2, 1.4, x, y, 0, C.ink))
+		table.insert(pieces, cyl("Y", 4.2 - i * 0.1, 1.15, x, y, 0, if i == 2 then C.dark else C.rubber))
 	end
+	table.insert(pieces, cyl("Y", 2, 0.2, -0.2, 3.85, 0, C.ink))
 	return pieces
 end
 
@@ -803,15 +1285,6 @@ function Toy.car(color: Color3, dark: Color3): { Piece }
 	return pieces
 end
 
-function Toy.cloud(): { Piece }
-	return {
-		ball(34, 13, 20, 0, 0, 0, C.white),
-		ball(20, 15, 16, -12, 2, 2, C.white),
-		ball(24, 19, 18, 8, 5, 0, C.white),
-		ball(16, 10, 14, 20, -1, -2, C.white),
-	}
-end
-
 -- Crée les pièces ancrées dans parent. Sans collision par défaut : le décor ne doit jamais bloquer.
 function Toy.build(
 	parent: Instance,
@@ -822,7 +1295,11 @@ function Toy.build(
 ): { Part }
 	local factor = scale or 1
 	local parts: { Part } = {}
+	local cut: { Piece } = {}
 	for _, piece in pieces do
+		facet(piece, cut)
+	end
+	for _, piece in cut do
 		local part = Instance.new("Part")
 		part.Name = piece.kind
 		part.Anchored = true
@@ -838,10 +1315,10 @@ function Toy.build(
 		part.BottomSurface = Enum.SurfaceType.Smooth
 		part.CanCollide = collide == true
 		part.CanTouch = false
-		if piece.kind == "Cylinder" then
-			part.Shape = Enum.PartType.Cylinder
-		elseif piece.kind == "Wedge" then
+		if piece.kind == "Wedge" then
 			part.Shape = Enum.PartType.Wedge
+		elseif piece.kind == "Corner" then
+			part.Shape = Enum.PartType.CornerWedge
 		elseif piece.kind == "Ball" and piece.size.X == piece.size.Y and piece.size.X == piece.size.Z then
 			part.Shape = Enum.PartType.Ball
 		elseif piece.kind == "Ball" then

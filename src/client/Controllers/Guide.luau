@@ -13,6 +13,7 @@ local Style = require(ReplicatedStorage.Shared.Style)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Inventory = require(script.Parent.Parent.Inventory)
 local Ui = require(script.Parent.Parent.Ui)
+local Window = require(script.Parent.Parent.Window)
 local Restore = require(script.Parent.Restore)
 
 local C = Style.Color
@@ -116,7 +117,7 @@ local function currentStep(): Step?
 		if #Inventory.list(isFree) == 0 then
 			return step(6, "Find an item to keep", "Smash a crate: you will equip this one.", garage)
 		end
-		return step(6, "Equip an item", "Open Menu, then Backpack. Its bonus shows in the corner.", nil)
+		return step(6, "Equip an item", "Open Menu, then your bag. The bonus shows in the corner.", nil)
 	end
 	local cost = Config.BenchGrades[2].cost
 	if Inventory.coins() < cost then
@@ -132,7 +133,7 @@ local function benchPosition(): Vector3?
 end
 
 function Guide.start(gui: ScreenGui)
-	local banner = Ui.frame(gui, "Guide", UDim2.fromOffset(620, 74), Color3.fromRGB(74, 48, 118))
+	local banner = Ui.frame(gui, "Guide", UDim2.fromOffset(620, 74), C.dark)
 	banner.AnchorPoint = Vector2.new(0.5, 0)
 	banner.Position = UDim2.new(0.5, 0, 0, 10)
 	banner.Visible = false
@@ -203,7 +204,7 @@ function Guide.start(gui: ScreenGui)
 		elseif loaded and Inventory.setting("guide") then
 			current = currentStep()
 		end
-		banner.Visible = current ~= nil
+		banner.Visible = current ~= nil and not Window.isAnyOpen()
 		local position: Vector3? = nil
 		if current then
 			badgeText.Text = `{current.index}/{STEP_COUNT}`

@@ -86,7 +86,7 @@ function TabletUI.start(gui: ScreenGui)
 	empty.Position = UDim2.fromOffset(30, 0)
 
 	-- Détail de l'objet choisi.
-	local right = Ui.frame(window.well, "Detail", UDim2.new(1, -456, 1, -16), C.blueDark)
+	local right = Ui.frame(window.well, "Detail", UDim2.new(1, -456, 1, -16), C.slot)
 	right.Position = UDim2.fromOffset(448, 8)
 	Ui.corner(right, 16)
 	local function rightText(y: number, height: number, size: number, color: Color3): TextLabel

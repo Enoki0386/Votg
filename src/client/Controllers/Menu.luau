@@ -1,5 +1,8 @@
 --!strict
--- Bouton Menu en bas de l'écran : sac, livre des objets, objets équipés, visite des boutiques, réglages.
+-- Bouton central en bas : il ouvre une seule ligne d'icônes (équipés, livre, sac, visite, réglages).
+-- Manette : flèche du bas pour ouvrir la ligne.
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +24,7 @@ local Teleport = require(script.Parent.Teleport)
 
 local C = Style.Color
 local SETTINGS = {
-	{ name = "pets", label = "Animals in the street" },
+	{ name = "pets", label = "People in the street" },
 	{ name = "guide", label = "Show the guide" },
 	{ name = "shadows", label = "Shadows" },
 }
@@ -37,7 +40,7 @@ local function startBook(gui: ScreenGui): Window.Window
 	table.sort(zoneIds)
 	local zoneId = zoneIds[1]
 	local render: () -> ()
-	local window = Window.new(gui, "Item Book", Toy.book(), Vector2.new(860, 540), function()
+	local window = Window.new(gui, "Item Book", Toy.book(), Vector2.new(890, 540), function()
 		render()
 	end)
 	local count = Ui.text(window.panel, "", 24)
@@ -51,7 +54,7 @@ local function startBook(gui: ScreenGui): Window.Window
 		local def = Items[itemId]
 		local rarity = Config.Rarities[def.rarity]
 		local known = Inventory.isDiscovered(itemId)
-		local color = if known then rarity.color:Lerp(C.white, 0.15) else Color3.fromRGB(52, 92, 176)
+		local color = if known then rarity.color else C.stone
 		local plate = Ui.plate(scroll, itemId, UDim2.fromScale(1, 1), color, color:Lerp(C.ink, 0.4), 16)
 		plate.base.LayoutOrder = order
 		local icon = Ui.icon(plate.face, Toy.item(itemId, 1), UDim2.fromOffset(106, 106))
@@ -135,7 +138,7 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 	layout.Padding = UDim.new(0, 18)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
-	local text = Ui.text(window.well, "", 21, C.goldLight, 2.5)
+	local text = Ui.text(window.well, "", 22, C.ink, 0)
 	text.Position = UDim2.fromOffset(20, 176)
 	text.Size = UDim2.new(1, -40, 0, 124)
 
@@ -161,12 +164,7 @@ local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Wi
 				end).LayoutOrder =
 					index
 			else
-				local slot = Ui.frame(
-					row,
-					"Empty",
-					UDim2.fromOffset(ItemCard.Width, ItemCard.Height),
-					Color3.fromRGB(34, 96, 196)
-				)
+				local slot = Ui.frame(row, "Empty", UDim2.fromOffset(ItemCard.Width, ItemCard.Height), C.slot)
 				slot.LayoutOrder = index
 				Ui.corner(slot, 16)
 				Ui.outline(slot, 4)
@@ -240,7 +238,7 @@ local function startVisit(gui: ScreenGui): Window.Window
 			end
 			local likes = plot:GetAttribute("Likes")
 			local likeCount = if typeof(likes) == "number" then likes else 0
-			local row = Ui.frame(scroll, "Shop", UDim2.fromScale(1, 1), C.blue)
+			local row = Ui.frame(scroll, "Shop", UDim2.fromScale(1, 1), C.panel)
 			row.LayoutOrder = -likeCount
 			Ui.corner(row, 16)
 			Ui.outline(row, 4)
@@ -311,55 +309,87 @@ local function startSettings(gui: ScreenGui): Window.Window
 end
 
 function Menu.start(gui: ScreenGui, backpack: Window.Window)
-	local window = Window.new(gui, "Menu", Toy.emblem(), Vector2.new(810, 440))
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(232, 156)
-	grid.CellPadding = UDim2.fromOffset(18, 18)
-	grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	grid.VerticalAlignment = Enum.VerticalAlignment.Center
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = window.well
+	local bar = Ui.frame(gui, "MenuBar", UDim2.fromOffset(600, 214))
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.new(0.5, 0, 1, -18)
+	Ui.autoScale(bar)
 
-	local function tile(
+	-- La ligne du menu, cachée tant qu'on n'appuie pas sur le bouton.
+	local strip = Ui.plate(bar, "Strip", UDim2.fromOffset(580, 104), C.panel, C.blue, 30).base
+	strip.AnchorPoint = Vector2.new(0.5, 1)
+	strip.Position = UDim2.new(0.5, 0, 1, -112)
+	strip.Visible = false
+	local stripScale = Instance.new("UIScale")
+	stripScale.Parent = strip
+	local row = Ui.frame(strip, "Row", UDim2.new(1, 0, 1, -16))
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.Padding = UDim.new(0, 34)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = row
+
+	local setLabel: (text: string) -> ()
+	local function show(open: boolean)
+		strip.Visible = open
+		setLabel(if open then "Close" else "Menu")
+		if open then
+			Ui.pop(stripScale, 1)
+		end
+	end
+	local main, mainLabel = Ui.round(
+		bar,
+		"Menu",
+		92,
+		{ C.purple, C.purpleDark },
+		Toy.star(2, 0.8, 0, 2, 0, C.gold),
+		function()
+			show(not strip.Visible)
+		end
+	)
+	setLabel = function(text)
+		mainLabel.Text = text
+	end
+	main.AnchorPoint = Vector2.new(0.5, 1)
+	main.Position = UDim2.fromScale(0.5, 1)
+	Window.onToggled(function(open)
+		bar.Visible = not open
+		show(false)
+	end)
+
+	local function button(
 		order: number,
 		name: string,
-		icon: { Toy.Piece },
 		colors: { Color3 },
+		icon: { Toy.Piece },
 		target: Window.Window
-	)
-		local plate = Ui.plate(window.well, name, UDim2.fromScale(1, 1), colors[1], colors[2], 22)
-		plate.base.LayoutOrder = order
-		local view = Ui.icon(plate.face, icon, UDim2.fromOffset(116, 116))
-		view.AnchorPoint = Vector2.new(0.5, 0.5)
-		view.Position = UDim2.new(0.5, 0, 0.5, -14)
-		view.ZIndex = 2
-		local label = Ui.text(plate.face, name, 28, C.white, 3.5)
-		label.AnchorPoint = Vector2.new(0.5, 1)
-		label.Position = UDim2.new(0.5, 0, 1, 0)
-		label.Size = UDim2.new(1, 0, 0, 36)
-		label.ZIndex = 3
-		Ui.clickable(plate, target.open)
+	): TextLabel
+		local holder, label = Ui.round(row, name, 74, colors, icon, target.toggle)
+		holder.LayoutOrder = order
+		return label
 	end
-	tile(1, "Backpack", Toy.backpack(), { C.goldLight, C.goldDark }, backpack)
-	tile(2, "Item Book", Toy.book(), { C.pink, C.pinkDark }, startBook(gui))
-	tile(3, "Equipped", Toy.glove(), { C.green, C.greenDark }, startEquipped(gui, backpack))
-	tile(4, "Visit Shops", Toy.shopIcon(), { C.blueLight, C.blueDark }, startVisit(gui))
-	tile(5, "Settings", Toy.gear(), { C.purple, C.purpleDark }, startSettings(gui))
+	button(1, "Equipped", { C.orange, C.orangeDark }, Toy.glove(), startEquipped(gui, backpack))
+	button(2, "Book", { C.pink, C.pinkDark }, Toy.book(), startBook(gui))
+	local count = button(3, "Backpack", { C.gold, C.goldDark }, Toy.backpack(), backpack)
+	button(4, "Visit", { C.blue, C.blueDark }, Toy.shopIcon(), startVisit(gui))
+	button(5, "Settings", { C.green, C.greenDark }, Toy.gear(), startSettings(gui))
+	Inventory.onChanged(function()
+		count.Text = `Bag {#Inventory.list()}/{Config.InventoryCapacity}`
+	end)
 
-	local holder = Ui.frame(gui, "MenuButton", UDim2.fromOffset(190, 72))
-	holder.AnchorPoint = Vector2.new(0.5, 1)
-	holder.Position = UDim2.new(0.5, 0, 1, -14)
-	Ui.autoScale(holder)
-	local plate = Ui.plate(holder, "Menu", UDim2.fromScale(1, 1), C.gold, C.goldDark, 24)
-	local icon = Ui.icon(plate.face, Toy.emblem(), UDim2.fromOffset(70, 70))
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.new(0, 42, 0.5, -3)
-	icon.ZIndex = 2
-	local label = Ui.text(plate.face, "Menu", 34, C.white, 4)
-	label.Position = UDim2.fromOffset(70, 0)
-	label.Size = UDim2.new(1, -78, 1, 0)
-	label.ZIndex = 3
-	Ui.clickable(plate, window.toggle)
+	ContextActionService:BindAction("VotgMenuBar", function(_, state)
+		if
+			state == Enum.UserInputState.Begin
+			and not GuiService.SelectedObject
+			and not Window.isAnyOpen()
+		then
+			show(true)
+			GuiService:Select(row)
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.DPadDown)
 end
 
 return Menu

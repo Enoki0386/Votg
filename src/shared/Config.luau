@@ -55,9 +55,10 @@ Config.PriceStep = 0.1 -- boutons de prix : part du prix moyen, toujours la mêm
 Config.FirstReviewSeconds = 5
 Config.ReviewSeconds = { min = 40, max = 75 } -- entre deux avis, donnés sans entrer dans la boutique
 Config.VisitWalkSeconds = 8 -- marche du client jusqu'au comptoir
-Config.StreetStart = 36 -- côté place : les animaux font demi-tour
+Config.StreetStart = 36 -- côté place : les passants font demi-tour
 Config.StreetEnd = 360 -- bout de la rue : ils y apparaissent et disparaissent
-Config.StreetPets = 7
+Config.StreetPeople = 7
+Config.FewFriends = 5 -- en dessous, des joueurs Roblox au hasard complètent la rue
 Config.ShopReach = 50 -- distance max au centre de la boutique pour y agir
 
 -- Enchères entre joueurs, sur les étagères
@@ -161,23 +162,23 @@ local rarities: { [Types.RarityId]: Types.Rarity } = {
 		order = 1,
 		weight = 60,
 		sellTimeScale = 1,
-		color = Color3.fromRGB(176, 184, 196),
+		color = Color3.fromRGB(184, 194, 212),
 	},
 	Uncommon = {
 		name = "Uncommon",
 		order = 2,
 		weight = 25,
 		sellTimeScale = 1.5,
-		color = Color3.fromRGB(96, 200, 112),
+		color = Color3.fromRGB(134, 210, 146),
 	},
-	Rare = { name = "Rare", order = 3, weight = 10, sellTimeScale = 2, color = Color3.fromRGB(80, 156, 255) },
-	Epic = { name = "Epic", order = 4, weight = 4, sellTimeScale = 3, color = Color3.fromRGB(184, 104, 255) },
+	Rare = { name = "Rare", order = 3, weight = 10, sellTimeScale = 2, color = Color3.fromRGB(122, 184, 250) },
+	Epic = { name = "Epic", order = 4, weight = 4, sellTimeScale = 3, color = Color3.fromRGB(194, 150, 248) },
 	Legendary = {
 		name = "Legendary",
 		order = 5,
 		weight = 1,
 		sellTimeScale = 4,
-		color = Color3.fromRGB(255, 184, 48),
+		color = Color3.fromRGB(255, 200, 92),
 	},
 }
 Config.Rarities = rarities
@@ -192,7 +193,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 	box = {
 		name = "Cardboard Box",
 		weight = 24,
-		max = 5,
+		max = 6,
 		health = 50,
 		height = 2.8,
 		lootCountWeights = { 1 },
@@ -201,7 +202,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 	crate = {
 		name = "Crate",
 		weight = 42,
-		max = 8,
+		max = 11,
 		health = 100,
 		height = 4.1,
 		lootCountWeights = { 60, 30, 10 },
@@ -210,7 +211,7 @@ local crateKinds: { [string]: Types.CrateKind } = {
 	big_crate = {
 		name = "Big Crate",
 		weight = 18,
-		max = 3,
+		max = 4,
 		health = 275,
 		height = 6.4,
 		lootCountWeights = { 0, 0, 50, 35, 15 },
@@ -241,9 +242,9 @@ Config.CrateKinds = crateKinds
 local zones: { [string]: Types.Zone } = {
 	garage = {
 		name = "Abandoned Garage",
-		center = Vector3.new(0, 0, -115),
-		size = Vector2.new(110, 90),
-		maxCrates = 14,
+		center = Vector3.new(0, 0, -128),
+		size = Vector2.new(150, 110),
+		maxCrates = 22,
 		respawnSeconds = 6,
 	},
 }
