@@ -130,12 +130,7 @@ local function currentStep(): Step?
 	end
 	local cost = Config.BenchGrades[2].cost
 	if Inventory.coins() < cost then
-		return step(
-			7,
-			`Save {Format.coins(cost)}`,
-			"Grade 2 lets your workbench clean Uncommon items. Smash, wash, sell!",
-			nil
-		)
+		return step(7, `Save {Format.coins(cost)}`, "Grade 2 cleans Uncommon items. Smash, wash, sell!", nil)
 	end
 	return step(7, "Upgrade your workbench", "Each grade cleans one more rarity.", spot("Workbench"))
 end

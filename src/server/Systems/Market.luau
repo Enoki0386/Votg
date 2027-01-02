@@ -55,7 +55,12 @@ function Market.rollSellAt(data: Types.PlayerSave, item: Types.OwnedItem, price:
 		return nil
 	end
 	local verdict = Pricing.verdict(item.id, item.level, price)
-	if data.itemsSold == 0 and (verdict == "steal" or verdict == "fair") then
+	-- Vente rapide pour le tout premier objet seulement, pas pour tous ceux posés avant elle.
+	local first = data.itemsSold == 0
+	for _, other in data.inventory do
+		first = first and not (other ~= item and other.listing and other.listing.kind == "shelf")
+	end
+	if first and (verdict == "steal" or verdict == "fair") then
 		return os.time() + Config.FirstSaleSeconds
 	end
 	return os.time() + math.ceil(rng:NextNumber(low, high))

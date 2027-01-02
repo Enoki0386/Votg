@@ -99,7 +99,7 @@ function InventoryUI.start(gui: ScreenGui): Window.Window
 		name.Text = def.name
 		state.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 		state.TextColor3 = rarity.color:Lerp(C.white, 0.35)
-		value.Text = `Value: {Format.coins(def.value)}`
+		value.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
 		local effect = Config.Effects[def.effect]
 		boost.Text = if item.listing
 			then "For sale in your shop"

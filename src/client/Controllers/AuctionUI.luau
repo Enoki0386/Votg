@@ -192,7 +192,9 @@ function AuctionUI.start()
 		)
 	end
 	local function send(amount: number)
-		Net.get("BidContainer"):FireServer(selected.index, amount)
+		if not results.Visible then
+			Net.get("BidContainer"):FireServer(selected.index, amount)
+		end
 	end
 	local bidding = Ui.frame(stage, "Bidding", UDim2.new(1, 0, 0, 92))
 	bidding.Position = UDim2.new(0, 0, 1, -100)
@@ -235,7 +237,10 @@ function AuctionUI.start()
 	for index, amount in Config.LotAmounts do
 		local colors = if index == 1 then green else { C.gold, C.goldDark }
 		local button = Ui.button(buying, "", UDim2.fromOffset(340, 70), colors, 25, function()
-			Net.get("BuyLot"):FireServer(selected.index, amount)
+			-- Un clic à travers le résultat affiché achèterait sans le vouloir.
+			if not results.Visible then
+				Net.get("BuyLot"):FireServer(selected.index, amount)
+			end
 		end)
 		button.base.Position = UDim2.fromOffset(28 + (index - 1) * 364, 10)
 		buyButtons[index] = button

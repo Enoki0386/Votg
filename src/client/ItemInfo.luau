@@ -67,7 +67,7 @@ local function show(card: GuiObject, item: Types.OwnedItem)
 	nameLabel.Text = def.name
 	stateLabel.Text = `{rarity.name} - {Style.Levels[item.level + 1].name}`
 	stateLabel.TextColor3 = rarity.color:Lerp(C.white, 0.35)
-	valueLabel.Text = `Value: {Format.coins(def.value)}`
+	valueLabel.Text = `Value: {Format.coins(Pricing.value(item.id, item.level))}`
 	effectLabel.Text = Pricing.effectText(item.id, item.level)
 	box.Visible = true
 	place(card)

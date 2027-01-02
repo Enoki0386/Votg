@@ -36,9 +36,11 @@ local function buildTag(model: Model, adornee: BasePart, height: number, onShelf
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "PriceTag"
 	gui.Adornee = adornee
-	gui.Size = if onShelf then UDim2.fromScale(6, 1.5) else UDim2.fromScale(8, 2.6)
+	gui.Size = if onShelf then UDim2.fromScale(6, 1.5) else UDim2.fromScale(9, 2.6)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = if onShelf then 70 else 90
+	gui.MaxDistance = if onShelf then 70 else 45
+	-- Les montants de la vitrine coupaient le texte vu depuis la rue.
+	gui.AlwaysOnTop = not onShelf
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1

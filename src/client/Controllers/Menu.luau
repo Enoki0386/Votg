@@ -122,7 +122,7 @@ local function startBook(gui: ScreenGui): Window.Window
 end
 
 -- Objets équipés : un emplacement par pilier de la boutique.
-local function startEquipped(gui: ScreenGui): Window.Window
+local function startEquipped(gui: ScreenGui, backpack: Window.Window): Window.Window
 	local render: () -> ()
 	local window = Window.new(gui, "Equipped", Toy.glove(), Vector2.new(660, 400), function()
 		render()
@@ -171,6 +171,16 @@ local function startEquipped(gui: ScreenGui): Window.Window
 				Ui.corner(slot, 16)
 				Ui.outline(slot, 4)
 				Ui.text(slot, "+", 50, C.blueLight, 3)
+				-- Emplacement libre : on va choisir l'objet dans le sac.
+				local hit = Instance.new("TextButton")
+				hit.Text = ""
+				hit.BackgroundTransparency = 1
+				hit.Size = UDim2.fromScale(1, 1)
+				hit.ZIndex = 5
+				hit.Activated:Connect(function()
+					backpack.open()
+				end)
+				hit.Parent = slot
 			end
 		end
 		if #entries == 0 then
@@ -320,7 +330,7 @@ function Menu.start(gui: ScreenGui, backpack: Window.Window)
 	end
 	tile(1, "Backpack", Toy.backpack(), { C.goldLight, C.goldDark }, backpack)
 	tile(2, "Item Book", Toy.book(), { C.pink, C.pinkDark }, startBook(gui))
-	tile(3, "Equipped", Toy.glove(), { C.green, C.greenDark }, startEquipped(gui))
+	tile(3, "Equipped", Toy.glove(), { C.green, C.greenDark }, startEquipped(gui, backpack))
 	tile(4, "Visit Shops", Toy.shopIcon(), { C.blueLight, C.blueDark }, startVisit(gui))
 	tile(5, "Settings", Toy.gear(), { C.purple, C.purpleDark }, startSettings(gui))
 

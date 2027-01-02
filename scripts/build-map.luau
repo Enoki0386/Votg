@@ -333,7 +333,7 @@ local function buildPlaza(parent)
 			prop(decor, "Lamp", Toy.lamp(C.pink), origin * CFrame.new(side * 14, 0.5, z), 1, true)
 			local bench = {
 				Toy.box(6, 0.6, 2, 0, 1.7, 0, C.woodLight),
-				Toy.box(6, 1.4, 0.5, 0, 3.2, 1, C.wood, 10),
+				Toy.box(6, 2.2, 0.5, 0, 2.9, 1, C.wood, 10),
 				Toy.box(0.7, 1.6, 1.8, -2.3, 0.8, 0, C.ink),
 				Toy.box(0.7, 1.6, 1.8, 2.3, 0.8, 0, C.ink),
 			}
@@ -520,8 +520,14 @@ local function buildPlot(parent, index, origin)
 	-- Côté client du comptoir : les visiteurs y voient tout ce qui est en vente.
 	anchor("Browse", Vector3.new(1, 1, 1), CFrame.new(0, 5, 12))
 
-	-- Étagères du fond : 2 rangées de 4 places, hautes et espacées pour rester visibles depuis l'entrée.
-	for row, y in { 13, 7.6 } do
+	-- Meuble bas sous les étagères : sans lui on se glisse dessous et la planche cache le personnage.
+	decorate({
+		Toy.box(35, 3.2, 3.4, 0, 2.4, 25.3, main),
+		Toy.box(35.6, 0.5, 3.8, 0, 4.2, 25.2, C.woodLight),
+	}, nil, 1, true)
+
+	-- Étagères du fond : 2 rangées de 4 places. Celle du bas se remplit en premier : elle reste visible de près.
+	for row, y in { 7.6, 12.8 } do
 		decorate({
 			Toy.box(35, 0.5, 3, 0, y, 25.5, C.woodLight),
 			Toy.box(35.4, 1.1, 0.3, 0, y - 0.2, 23.9, C.woodDark),
@@ -548,8 +554,8 @@ local function buildPlot(parent, index, origin)
 	-- Centre du plateau : l'objet y est posé, et la caméra s'oriente d'après lui.
 	anchor("Workbench", Vector3.new(1, 0.2, 1), bench * CFrame.new(0, 3.4, 0))
 
-	local benchSign = anchor("BenchSign", Vector3.new(1, 1, 1), bench * CFrame.new(0, 12.4, 1.6))
-	local benchGui = create("BillboardGui", benchSign, { Size = UDim2.fromScale(10, 1.6), MaxDistance = 60 })
+	local benchSign = anchor("BenchSign", Vector3.new(1, 1, 1), bench * CFrame.new(0, 12.4, -2.5))
+	local benchGui = create("BillboardGui", benchSign, { Size = UDim2.fromScale(8, 1.4), MaxDistance = 60 })
 	local benchText = create("TextLabel", benchGui, {
 		Name = "Label",
 		Size = UDim2.fromScale(1, 1),
