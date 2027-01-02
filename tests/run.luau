@@ -4,6 +4,7 @@ local load = require("../scripts/load-shared")
 local Config = load("Config")
 local Items = load("Items")
 local Loot = load("Loot")
+local Pets = load("Pets")
 local Pricing = load("Pricing")
 local Style = load("Style")
 local Toy = load("Toy")
@@ -179,4 +180,64 @@ end
 check(Pricing.minBid({ price = 100 }) == 100, "première offre au prix de départ")
 check(Pricing.minBid({ price = 100, bidder = "A" }) == 105, "surenchère de 5 %")
 check(Pricing.minBid({ price = 3, bidder = "A" }) == 4, "surenchère d'au moins 1")
+
+-- Pets : 2 Common puis un par rareté demandée, modèles, et argent jamais infini grâce à eux seuls.
+local rarities = {}
+local charms, allChances = {}, 0
+for index, pet in Pets.List do
+	table.insert(rarities, pet.rarity)
+	table.insert(charms, pet.boosts.charm or 0)
+	check(#Toy.Pets[pet.id]() > 0, `{pet.id} : modèle 3D manquant`)
+	check(index == 1 or pet.chance <= Pets.List[index - 1].chance, `{pet.id} : chances dans le désordre`)
+	allChances += pet.chance
+end
+check(table.concat(rarities, " ") == "Common Common Uncommon Epic Legendary Mythic", "raretés des pets")
+check(math.abs(allChances - 1) < 1e-9, "les chances de l'œuf ne font pas 100 %")
+check(#Toy.egg() > 0 and Config.Egg.refund < Config.Egg.price, "œuf")
+local hatched = {}
+for _ = 1, DRAWS * 5 do
+	local pet = Pets.roll(random)
+	hatched[pet.id] = (hatched[pet.id] or 0) + 1
+end
+for _, pet in Pets.List do
+	local share = (hatched[pet.id] or 0) / (DRAWS * 5)
+	print(`{pet.name}: {string.format("%.1f", share * 100)} %`)
+	check(math.abs(share - pet.chance) < 0.006, `{pet.id} : chance réelle {share}`)
+end
+table.sort(charms, function(a, b)
+	return a > b
+end)
+local bestCharm = 0
+for index = 1, Config.PetSlots do
+	bestCharm += charms[index]
+end
+for _, lot in Config.Lots do
+	if lot.price then
+		local worth = 0
+		for _, outcome in Loot.outcomes("garage", lot.rarityWeights) do
+			for _, itemId in outcome.itemIds do
+				worth += outcome.chance * Pricing.value(itemId, 0)
+			end
+		end
+		check(lot.price > worth * (1 + bestCharm), `{lot.name} : rentable sans rien nettoyer avec les pets`)
+	end
+end
+local owned = { cat = true, puppy = false, dragon = true }
+check(Pets.encode(owned) == "cat+,puppy-,dragon+", "attribut des pets")
+check(Pets.encode(Pets.decode("cat+,puppy-,dragon+")) == "cat+,puppy-,dragon+", "attribut relu")
+check(next(Pets.decode(nil)) == nil and Pets.total(owned, "power") == 0.5, "bonus des pets équipés")
+
+-- Chance : +100 % double le poids des objets Rare et mieux.
+local function rareShare(luck)
+	local rare, total = 0, 0
+	for _ = 1, DRAWS do
+		for _, itemId in Loot.rollCrate("garage", "crate", 0, random, luck) do
+			total += 1
+			rare += if Config.Rarities[Items[itemId].rarity].order >= 3 then 1 else 0
+		end
+	end
+	return rare / total
+end
+check(math.abs(rareShare(0) - 0.15) < 0.015, "chance de base")
+check(math.abs(rareShare(1) - 0.3 / 1.15) < 0.015, "chance doublée")
 print("Tests OK")

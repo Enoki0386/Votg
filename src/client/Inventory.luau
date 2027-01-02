@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 export type Entry = { uid: string, item: Types.OwnedItem }
@@ -56,6 +57,11 @@ end
 function Inventory.stat(name: string): number
 	local value = Players.LocalPlayer:GetAttribute(name)
 	return if typeof(value) == "number" then value else 0
+end
+
+-- Pets du joueur : true pour ceux qui le suivent.
+function Inventory.pets(): Pets.Owned
+	return Pets.decode(Players.LocalPlayer:GetAttribute("Pets"))
 end
 
 -- Réglage du joueur ; activé tant que la sauvegarde n'est pas arrivée.

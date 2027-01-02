@@ -126,7 +126,15 @@ function Loot.rollContainer(tier: Types.ContainerTier, zoneId: string, random: (
 end
 
 -- bonusChance : chance d'un objet de plus, donnée par les objets équipés.
-function Loot.rollCrate(zoneId: string, kindId: string, bonusChance: number, random: () -> number): { string }
+-- luck : poids en plus pour les objets Rare et mieux, donné par les pets (0,5 = +50 %). Caisses seulement :
+-- les chances affichées des lots et de la Royal Box ne bougent jamais.
+function Loot.rollCrate(
+	zoneId: string,
+	kindId: string,
+	bonusChance: number,
+	random: () -> number,
+	luck: number?
+): { string }
 	local kind = Config.CrateKinds[kindId]
 	local count = Loot.pickWeighted(kind.lootCountWeights, random)
 	if random() < bonusChance then
@@ -134,7 +142,13 @@ function Loot.rollCrate(zoneId: string, kindId: string, bonusChance: number, ran
 	end
 	local itemIds: { string } = {}
 	for _ = 1, count do
-		table.insert(itemIds, Loot.rollItem(zoneId, kind.rarityWeights, random))
+		table.insert(
+			itemIds,
+			rollFrom(zoneId, random, function(rarity)
+				local lucky = Config.Rarities[rarity].order >= Config.Rarities.Rare.order
+				return kind.rarityWeights[rarity] * (if lucky then 1 + (luck or 0) else 1)
+			end)
+		)
 	end
 	return itemIds
 end

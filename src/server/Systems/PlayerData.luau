@@ -27,6 +27,7 @@ local TEMPLATE: Types.PlayerSave = {
 	unlockedSteps = 1,
 	benchGrade = 1,
 	likes = 0,
+	pets = {},
 	receipts = {},
 	settings = { pets = true, guide = true, shadows = true },
 }

@@ -100,8 +100,9 @@ local function maxLoot(kindId: string): number
 end
 
 local function reward(player: Player, data: Types.PlayerSave, crate: Crate)
-	local bonusChance = Pricing.totalEffect(data.inventory, "treasure")
-	local itemIds = Loot.rollCrate(crate.zoneId, crate.kindId, bonusChance, random)
+	local bonusChance = Pricing.boost(data, "treasure")
+	local itemIds =
+		Loot.rollCrate(crate.zoneId, crate.kindId, bonusChance, random, Pricing.boost(data, "luck"))
 	data.cratesOpened += 1
 	local items: { Types.OwnedItem } = {}
 	for _, itemId in itemIds do

@@ -1,9 +1,11 @@
 --!strict
--- Effets actifs des objets équipés, en bas à gauche. Une pastille par effet ; au survol, le détail.
+-- Effets actifs des objets équipés et des pets, en bas à gauche. Une pastille par effet ; au survol, le détail.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Pets = require(ReplicatedStorage.Shared.Pets)
 local Pricing = require(ReplicatedStorage.Shared.Pricing)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Toy = require(ReplicatedStorage.Shared.Toy)
@@ -20,6 +22,8 @@ local BUFFS: { Buff } = {
 	{ id = "power", icon = Toy.glove(), color = C.red },
 	{ id = "charm", icon = Toy.coin(), color = C.green },
 	{ id = "treasure", icon = Toy.Crates.chest(), color = C.purple },
+	{ id = "luck", icon = Toy.star(2, 0.8, 0, 2, 0, C.gold), color = C.orange },
+	{ id = "wash", icon = Toy.Tools.wash(), color = C.blue },
 }
 
 local Buffs = {}
@@ -68,7 +72,7 @@ function Buffs.start(gui: ScreenGui)
 			tip.Visible = false
 		end)
 
-		Inventory.onChanged(function()
+		local function refresh()
 			local equipped: Types.Inventory = {}
 			local names: { string } = {}
 			for _, entry in
@@ -79,14 +83,23 @@ function Buffs.start(gui: ScreenGui)
 				equipped[entry.uid] = entry.item
 				table.insert(names, Items[entry.item.id].name)
 			end
-			local percent = math.round(Pricing.totalEffect(equipped, buff.id) * 1000) / 10
+			local pets = Inventory.pets()
+			for _, pet in Pets.equipped(pets) do
+				if pet.boosts[buff.id] then
+					table.insert(names, pet.name)
+				end
+			end
+			local total = Pricing.totalEffect(equipped, buff.id) + Pets.total(pets, buff.id)
+			local percent = math.round(total * 1000) / 10
 			tile.Visible = #names > 0
 			if #names == 0 then
 				tip.Visible = false
 			end
 			value.Text = `+{percent}%`
 			detail.Text = `{effect.name}: +{percent}% {effect.text}\n{table.concat(names, ", ")}`
-		end)
+		end
+		Inventory.onChanged(refresh)
+		Players.LocalPlayer:GetAttributeChangedSignal("Pets"):Connect(refresh)
 	end
 end
 

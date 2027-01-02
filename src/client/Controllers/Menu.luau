@@ -1,5 +1,5 @@
 --!strict
--- Bouton central en bas : il ouvre une seule ligne d'icônes (équipés, livre, sac, visite, réglages).
+-- Bouton central en bas : il ouvre une seule ligne d'icônes (équipés, pets, livre, sac, visite, réglages).
 -- Manette : flèche du bas pour ouvrir la ligne.
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -308,14 +308,14 @@ local function startSettings(gui: ScreenGui): Window.Window
 	return window
 end
 
-function Menu.start(gui: ScreenGui, backpack: Window.Window)
-	local bar = Ui.frame(gui, "MenuBar", UDim2.fromOffset(600, 214))
+function Menu.start(gui: ScreenGui, backpack: Window.Window, pets: Window.Window)
+	local bar = Ui.frame(gui, "MenuBar", UDim2.fromOffset(680, 214))
 	bar.AnchorPoint = Vector2.new(0.5, 1)
 	bar.Position = UDim2.new(0.5, 0, 1, -18)
 	Ui.autoScale(bar)
 
 	-- La ligne du menu, cachée tant qu'on n'appuie pas sur le bouton.
-	local strip = Ui.plate(bar, "Strip", UDim2.fromOffset(580, 104), C.panel, C.blue, 30).base
+	local strip = Ui.plate(bar, "Strip", UDim2.fromOffset(660, 104), C.panel, C.blue, 30).base
 	strip.AnchorPoint = Vector2.new(0.5, 1)
 	strip.Position = UDim2.new(0.5, 0, 1, -112)
 	strip.Visible = false
@@ -326,7 +326,7 @@ function Menu.start(gui: ScreenGui, backpack: Window.Window)
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 34)
+	layout.Padding = UDim.new(0, 30)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
 
@@ -370,10 +370,11 @@ function Menu.start(gui: ScreenGui, backpack: Window.Window)
 		return label
 	end
 	button(1, "Equipped", { C.orange, C.orangeDark }, Toy.glove(), startEquipped(gui, backpack))
-	button(2, "Book", { C.pink, C.pinkDark }, Toy.book(), startBook(gui))
-	local count = button(3, "Backpack", { C.gold, C.goldDark }, Toy.backpack(), backpack)
-	button(4, "Visit", { C.blue, C.blueDark }, Toy.shopIcon(), startVisit(gui))
-	button(5, "Settings", { C.green, C.greenDark }, Toy.gear(), startSettings(gui))
+	button(2, "Pets", { C.teal, C.tealDark }, Toy.Pets.cat(), pets)
+	button(3, "Book", { C.pink, C.pinkDark }, Toy.book(), startBook(gui))
+	local count = button(4, "Backpack", { C.gold, C.goldDark }, Toy.backpack(), backpack)
+	button(5, "Visit", { C.blue, C.blueDark }, Toy.shopIcon(), startVisit(gui))
+	button(6, "Settings", { C.green, C.greenDark }, Toy.gear(), startSettings(gui))
 	Inventory.onChanged(function()
 		count.Text = `Bag {#Inventory.list()}/{Config.InventoryCapacity}`
 	end)

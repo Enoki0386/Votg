@@ -141,9 +141,15 @@ local effects: { [Types.EffectId]: Types.Effect } = {
 	power = { name = "Power", text = "crate damage", scale = 1 },
 	charm = { name = "Charm", text = "coins from customers", scale = 0.4 },
 	treasure = { name = "Treasure", text = "chance of a bonus item", scale = 0.5 },
+	-- Donnés seulement par les pets (Pets.luau).
+	luck = { name = "Luck", text = "chance of Rare or better items", scale = 1 },
+	wash = { name = "Bubbles", text = "cleaning speed", scale = 1 },
 }
 Config.Effects = effects
 Config.EquipSlots = 4
+-- Œuf à pets, sur la place. refund : pièces rendues quand le pet est déjà possédé.
+Config.Egg = { name = "Pet Egg", price = 1500, refund = 300, reach = 24 }
+Config.PetSlots = 3 -- pets qui suivent le joueur en même temps
 Config.EquipLevelBonus = 0.25 -- par niveau d'affinage
 local equipBoosts: { [Types.RarityId]: number } = {
 	Common = 0.04,
@@ -182,6 +188,14 @@ local rarities: { [Types.RarityId]: Types.Rarity } = {
 		weight = 1,
 		sellTimeScale = 4,
 		color = Color3.fromRGB(255, 200, 92),
+	},
+	-- Aucun objet de cette rareté pour l'instant : pets seulement.
+	Mythic = {
+		name = "Mythic",
+		order = 6,
+		weight = 0,
+		sellTimeScale = 5,
+		color = Color3.fromRGB(246, 134, 186),
 	},
 }
 Config.Rarities = rarities

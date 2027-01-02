@@ -341,11 +341,12 @@ local function buildPlaza(parent)
 		end
 		addTree(decor, side * 38, 22, 1.1)
 		addTree(decor, side * 40, -20, 1.2)
-		addTree(decor, side * 54, 4, 1.35)
+		-- À gauche, la place est prise par l'œuf à pets (buildEgg).
+		addTree(decor, side * (if side == -1 then 70 else 54), 4, 1.35)
 		if side == -1 then
-			addFlowers(decor, side * 42, 2, 9, 7)
-			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, -8, 40), 1.4)
-			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 36, 0, 10, 80), 1.2)
+			addFlowers(decor, side * 62, 18, 9, 7)
+			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 37, 0, -11, 40), 1.4)
+			detail(decor, "Bush", Toy.bush(C.greenDark), at(side * 37, 0, 12, 80), 1.2)
 		end
 	end
 	-- Entrée de l'avenue : un portique de chantier qui porte le logo, sans texte.
@@ -354,6 +355,33 @@ local function buildPlaza(parent)
 	prop(decor, "Pallets", Toy.pallets(), at(25.5, 0, 28, 12), 1, true)
 	prop(decor, "Barrel", Toy.barrel(C.teal, C.tealDark), at(-25, 0, 29, 0), 1, true)
 	prop(decor, "Barrel", Toy.barrel(C.pink, C.pinkDark), at(-28.4, 0, 27.4, 0), 0.85, true)
+end
+
+-- Œuf à pets, à gauche de la place : il attend dans un vieux pneu, entre deux lanternes.
+local function buildEgg(parent)
+	local model = create("Model", parent, { Name = "PetEgg" })
+	local decor = create("Folder", model, { Name = "Decor" })
+	buildPath(decor, "EggPath", 0, -47, -PLAZA_DIAMETER / 2, 11, true)
+	-- Repère local : -Z = la place.
+	local origin = CFrame.new(-54, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	Toy.build(decor, Toy.nest(), origin, 1, true)
+	Toy.build(decor, Toy.egg(), origin * CFrame.new(0, 2.2, 0))
+	local shell = addPart(model, "Shell", Vector3.new(4.6, 6.4, 4.6), origin * CFrame.new(0, 5.7, 0), C.wall)
+	shell.Transparency = 1
+	shell.CastShadow = false
+	for _, side in { -1, 1 } do
+		Toy.build(decor, Toy.lamp(C.pink), origin * CFrame.new(side * 8.6, 0, -5), 1, true)
+		detail(decor, "Bush", Toy.bush(C.leafLight), origin * at(side * 7.6, 0, 6, side * 30), 1.1)
+	end
+	local arrival = addPart(
+		model,
+		"Arrival",
+		Vector3.new(1, 1, 1),
+		origin * CFrame.new(0, 4, -13) * CFrame.Angles(0, math.pi, 0),
+		C.white
+	)
+	arrival.Transparency = 1
+	arrival.CanCollide = false
 end
 
 local function buildPlot(parent, index, origin)
@@ -1462,6 +1490,7 @@ end
 local map = create("Folder", nil, { Name = "Map" })
 buildGround(map)
 buildPlaza(map)
+buildEgg(map)
 buildPlots(map)
 buildAuctionHouse(map)
 buildHarbor(map)

@@ -4,6 +4,8 @@
 
 **Depuis, pas encore publié** (2027-01-02, demande du second collaborateur) : quai et bac au bout de l'avenue (`buildHarbor`, `Toy.ferry`), traversée vers World 2 à 32 500 pièces, écran du billet (`FerryUI.luau`), grand voilier (`Config.Ferry`, environ 1 h 10 de jeu actif selon `scripts/sim-ferry.py`). L'île 2 n'existe pas : le bac annonce le prix et ne prend rien. Ciel : « Cartoon Skybox » gratuit de @SixEightJake (modèle 528506487, choisi par Claude), images déclarées dans `default.project.json`. Ni ciel, ni quai, ni bac essayés en jeu.
 
+**Pets et œuf, pas encore publiés ni essayés en jeu par Claude** (2027-01-02, demande du second collaborateur) : 6 pets (`src/shared/Pets.luau`) tirés d'un œuf à 1 500 pièces, à gauche de la place (`buildEgg`, `Config.Egg`). Chances fixées par lui : 30, 30, 23, 12, 4 et 1 %, affichées dans l'écran de l'œuf (`EggUI.luau`). Doublon : 300 pièces rendues. 3 pets au plus suivent le joueur. Tirage et équipement : `PetShop.luau` (serveur) ; choix : `PetsUI.luau` (menu « Pets »). Modèles `Toy.Pets`, dessinés par chaque client (`PetFollow.luau`). Tous les bonus passent par `Pricing.boost` : argent des clients, dégâts, chance d'objets Rare et mieux (caisses seulement, jamais les lots ni la Royal Box), vitesse de frottage. **Avant de vendre la Royal Box en Robux** : ses objets se revendent en pièces, qui paient l'œuf ; vérifier si l'œuf devient un objet aléatoire payant indirect (PolicyService).
+
 **Ensuite** : île 2 (thème à valider), Royal Chest par île (légendaire et mythique seulement).
 
 ## Reprendre

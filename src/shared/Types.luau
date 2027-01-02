@@ -1,9 +1,18 @@
 --!strict
-export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary"
+export type RarityId = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary" | "Mythic"
 
-export type EffectId = "power" | "charm" | "treasure"
+export type EffectId = "power" | "charm" | "treasure" | "luck" | "wash"
 
 export type Effect = { name: string, text: string, scale: number }
+
+export type PetDef = {
+	id: string,
+	name: string,
+	rarity: RarityId,
+	chance: number, -- part des œufs qui donnent ce pet : 0,01 = 1 %
+	flies: boolean?,
+	boosts: { [EffectId]: number }, -- 0,15 = +15 %
+}
 
 export type BenchGrade = { rarity: RarityId, cost: number }
 
@@ -126,6 +135,7 @@ export type PlayerSave = {
 	unlockedSteps: number, -- étapes d'affinage débloquées
 	benchGrade: number, -- grade de l'établi (Config.BenchGrades)
 	likes: number, -- « likes » reçus par la boutique
+	pets: { [string]: boolean }, -- pets possédés ; true : il suit le joueur
 	receipts: { string }, -- derniers achats en Robux déjà livrés
 	settings: Settings,
 }

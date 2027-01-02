@@ -2,9 +2,11 @@
 -- Lancer avec : lune run tests/auctions.luau
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local roblox = require("@lune/roblox")
 local loadShared = require("../scripts/load-shared")
 
 local clock, serverTime = 0, 1000
+local roll = 0 -- prochain tirage de Random
 local handlers, loaded, releasing = {}, {}, {}
 local saves, plots, players = {}, {}, {}
 local loop
@@ -100,6 +102,21 @@ local function load(name)
 					return services[service]
 				end,
 			},
+			Instance = {
+				new = function()
+					return {}
+				end,
+			},
+			Enum = roblox.Enum,
+			Random = {
+				new = function()
+					return {
+						NextNumber = function()
+							return roll
+						end,
+					}
+				end,
+			},
 			os = {
 				clock = function()
 					return clock
@@ -133,7 +150,8 @@ local function newPlayer(id, coins)
 	end
 	players[id] = player
 	plots[player] = {}
-	saves[player] = { coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {} }
+	saves[player] =
+		{ coins = coins, itemsSold = 0, nextItemUid = 1, inventory = {}, discovered = {}, pets = {} }
 	return player
 end
 
@@ -286,5 +304,46 @@ check(
 )
 call("EquipItem", c, "i5", true)
 check(data.inventory.i5.equipped == 2, "place libérée réutilisée")
+
+-- Pets : œuf payé et tiré par le serveur, doublon remboursé en partie, 3 pets au plus derrière le joueur.
+local near = 0
+c.Character = {
+	GetPivot = function()
+		return { Position = roblox.Vector3.new(near, 0, 0) }
+	end,
+}
+load("PetShop").init({
+	WaitForChild = function()
+		return { Position = roblox.Vector3.zero }
+	end,
+})
+data.inventory, data.pets, data.coins = {}, {}, 1499
+call("HatchEgg", c)
+check(next(data.pets) == nil and data.coins == 1499, "œuf ouvert sans assez de pièces")
+data.coins, near = 10000, 500
+call("HatchEgg", c)
+check(next(data.pets) == nil and data.coins == 10000, "œuf ouvert de loin")
+near, roll = 5, 0
+call("EquipPet", c, "cat", true)
+check(next(data.pets) == nil, "pet non possédé équipé")
+call("HatchEgg", c)
+check(data.pets.cat == true and data.coins == 8500, "premier pet")
+call("HatchEgg", c)
+check(data.coins == 7300, "doublon remboursé en partie")
+roll = 0.31
+call("HatchEgg", c)
+check(c.attributes.Damage == 28 and c.attributes.Pets == "cat+,puppy+", "bonus de dégâts du pet")
+roll = 0.61
+call("HatchEgg", c)
+roll = 1 -- NextNumber() peut renvoyer 1 : le dernier pet, sans erreur
+call("HatchEgg", c)
+check(data.pets.raccoon == true and data.pets.dragon == false, "pas de quatrième pet équipé")
+call("EquipPet", c, "dragon", true)
+check(data.pets.dragon == false, "quatrième pet refusé")
+call("EquipPet", c, "puppy", false)
+call("EquipPet", c, "dragon", true)
+check(data.pets.dragon == true and c.attributes.Damage == 38, "pet échangé, dégâts recalculés")
+call("EquipPet", c, "dragon", "oui")
+check(data.pets.dragon == true, "valeur invalide acceptée")
 
 print("Échanges OK")
