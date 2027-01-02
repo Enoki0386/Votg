@@ -126,11 +126,17 @@ local function buildModel(): Model?
 	end
 	humanoid.EvaluateStateMachine = false -- seulement un décor animé : pas de physique
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-	humanoid.DisplayName = name or ""
-	humanoid.NameDisplayDistance = 45
-	humanoid.DisplayDistanceType = if name
-		then Enum.HumanoidDisplayDistanceType.Subject
-		else Enum.HumanoidDisplayDistanceType.None
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	if name then
+		local tag = Instance.new("BillboardGui")
+		tag.Name = "FriendName"
+		tag.Adornee = root
+		tag.Size = UDim2.fromOffset(200, 30)
+		tag.StudsOffsetWorldSpace = Vector3.new(0, 3.6, 0)
+		tag.MaxDistance = 60
+		Ui.text(tag, name, 18, C.goldLight, 2.5)
+		tag.Parent = model
+	end
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") then
 			part.CanCollide = false

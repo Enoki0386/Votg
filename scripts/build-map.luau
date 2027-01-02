@@ -1072,7 +1072,7 @@ local function buildZone(parent, zoneId, zone)
 	}, trunk)
 	blocker(decor, Vector3.new(5, 20, 5), origin * trunk * CFrame.new(0, 10, 0))
 
-	-- Fantaisie : des étoiles lumineuses pendent de la charpente.
+	-- Fantaisie : des étoiles pendent de la charpente.
 	for index, spot in
 		{
 			{ -46, 33 },
@@ -1087,7 +1087,7 @@ local function buildZone(parent, zoneId, zone)
 		}
 	do
 		local cord = 5 + (index * 3) % 7
-		local tint = ({ C.goldLight, C.blueLight, C.pink })[index % 3 + 1]
+		local tint = ({ C.gold, C.blue, C.pink })[index % 3 + 1]
 		local cframe = CFrame.new(spot[1], EAVE - 1.5 - cord, spot[2])
 			* CFrame.Angles(0, math.rad(index * 37), 0)
 		build(Toy.starLantern(cord, tint), cframe, 1.1)
@@ -1201,7 +1201,7 @@ local function buildAuctionHouse(parent)
 	local brick, brickDark = Color3.fromRGB(236, 178, 160), Color3.fromRGB(216, 150, 138)
 	local sheet, sheetRib = C.purple:Lerp(C.wall, 0.6), C.purple:Lerp(C.wall, 0.4)
 	local steel, roof = C.stoneDark, C.dark:Lerp(C.stoneDark, 0.45)
-	local glass = Color3.fromRGB(255, 226, 150)
+	local glass = Color3.fromRGB(255, 200, 100)
 	local function decorate(pieces, cframe, scale, collide)
 		return Toy.build(decor, pieces, origin * (cframe or CFrame.new()), scale, collide)
 	end
@@ -1330,7 +1330,7 @@ local function buildAuctionHouse(parent)
 	end
 	decorate(Toy.star(3, 0.5, 0, 9.4, -12.9, C.goldLight))
 	for _, side in { -1, 1 } do
-		decorate(Toy.lamp(C.gold), CFrame.new(side * 17, 0.5, -25), 1, true)
+		decorate(Toy.lamp(C.gold), CFrame.new(side * 20.5, 0.5, -24), 1, true)
 	end
 	-- Conteneurs et matériel sur la cour.
 	decorate(Toy.container(C.teal), CFrame.new(-29, 0.5, -16.5), 0.9, true)
@@ -1362,7 +1362,7 @@ local function buildAuctionHouse(parent)
 	for index = 1, Config.ContainerCount do
 		create("Configuration", model, { Name = `Container{index}` })
 	end
-	marker("Arrival", Vector3.new(1, 1, 1), CFrame.new(0, 4, -25) * CFrame.Angles(0, math.pi, 0))
+	marker("Arrival", Vector3.new(1, 1, 1), CFrame.new(0, 4, -26) * CFrame.Angles(0, math.pi, 0))
 end
 
 local map = create("Folder", nil, { Name = "Map" })

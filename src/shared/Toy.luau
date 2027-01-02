@@ -1130,12 +1130,9 @@ function Toy.gantry(half: number, height: number, color: Color3): { Piece }
 	return pieces
 end
 
--- Étoile lumineuse suspendue à un fil. y = 0 est le centre de l'étoile.
+-- Étoile suspendue à un fil. y = 0 est le centre de l'étoile.
 function Toy.starLantern(cord: number, color: Color3): { Piece }
 	local pieces = star(1.6, 0.8, 0, 0, 0, color)
-	for _, piece in pieces do
-		neon(piece)
-	end
 	table.insert(pieces, box(0.15, cord, 0.15, 0, cord / 2 + 1, 0, C.dark))
 	return pieces
 end

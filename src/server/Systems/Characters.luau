@@ -2,6 +2,7 @@
 -- Personnages : tout le monde reçoit le même corps carré (voir Shared/Avatar), à une taille qui passe partout.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Avatar = require(ReplicatedStorage.Shared.Avatar)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -31,6 +32,10 @@ local function dress(player: Player, character: Model)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid and not character:GetAttribute("Dressed") then
 		character:SetAttribute("Dressed", true)
+		-- L'apparence peut être prête avant que le personnage soit dans le monde.
+		while player.Parent and not character:IsDescendantOf(Workspace) do
+			character.AncestryChanged:Wait()
+		end
 		local description = humanoid:GetAppliedDescription()
 		Avatar.simplify(description, player.UserId)
 		-- L'appel dépend des serveurs de Roblox : en cas d'échec, le joueur garde son avatar.
